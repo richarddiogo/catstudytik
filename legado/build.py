@@ -25,7 +25,7 @@ def main():
 
     assets = {
         arquivo.stem: "data:image/webp;base64," + b64encode(arquivo.read_bytes()).decode("ascii")
-        for arquivo in sorted((raiz / "assets").glob("*.webp"))
+        for arquivo in sorted((raiz.parent / "assets").glob("*.webp"))
     }
     conteudo = json.dumps({"phases": fases, "assets": assets}, ensure_ascii=False)
     pagina = (raiz / "index.template.html").read_text(encoding="utf-8")

@@ -57,7 +57,11 @@ class BaralhoFase1Test(unittest.TestCase):
 
         html = ConteudoMockup()
         html.feed((RAIZ / "mockup.html").read_text(encoding="utf-8"))
-        fases = json.loads("".join(html.trechos))["phases"]
+        conteudo = json.loads("".join(html.trechos))
+        self.assertEqual(set(conteudo["assets"]), {
+            "analista", "desconfiado", "dorminhoco", "porteiro", "terminal", "vigia",
+        })
+        fases = conteudo["phases"]
         fase1 = next(fase for fase in fases if fase["id"] == "dados")
         self.assertEqual(fase1["cards"], dados["cards"])
 
