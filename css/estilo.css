@@ -187,17 +187,6 @@ body.na-fase #app { height: 100vh; display: flex; flex-direction: column; }
 .modal-colecao { display: flex; gap: 14px; align-items: center; text-align: left; margin-bottom: 14px; font-size: 14px; }
 .modal-botoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
-@media (max-width: 880px) {
-  body.na-fase { overflow: auto; }
-  body.na-fase #app { height: auto; }
-  .fase { grid-template-columns: 1fr; }
-  .col-esq { border-right: 0; }
-  .painel { max-height: 46vh; }
-  #editor { min-height: 60vh; }
-  .ponte { grid-template-columns: 1fr; }
-  .topo { padding: 12px 16px; }
-  .mapa { padding: 20px 16px 48px; }
-}
 
 /* erro marcado na linha do editor */
 .cm-s-beco .linha-erro { background: #3a1620; }
@@ -297,9 +286,143 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 .dep-http.ok { background: #16301a; }
 .dep-http.falha { background: #3a1620; }
 .dep-veredito { font-size: 12px; margin-top: 2px; }
-@media (max-width: 880px) {
-  .depurador { max-height: none; }
-  .dep-cols { grid-template-columns: 1fr; }
-  .dep-corpo { max-height: 240px; }
-}
 .cm-s-beco .CodeMirror-scrollbar-filler, .cm-s-beco .CodeMirror-gutter-filler { background: #120f1c; }
+
+/* ---------- troca de modo no topo ---------- */
+.modos { display: flex; gap: 3px; background: #0f0d18; border: 1px solid var(--borda); border-radius: 10px; padding: 3px; flex: none; }
+.modo { font: inherit; font-size: 13px; display: flex; align-items: center; gap: 7px; padding: 6px 12px; border: 0; border-radius: 7px; background: none; color: var(--suave); cursor: pointer; }
+.modo:hover { color: var(--texto); }
+.modo.ativo { background: var(--painel-2); color: var(--ambar); }
+.ic { flex: none; display: block; }
+.ic-gato { height: 16px; width: auto; image-rendering: pixelated; }
+.btn-icone { padding: 6px 8px; display: grid; place-items: center; color: var(--suave); }
+.btn-icone:hover { color: var(--ambar); }
+.aba-codigo { display: none; }
+
+/* ---------- cartas (flashcards) ---------- */
+.cartas-tela { max-width: 720px; margin: 0 auto; padding: 26px 20px 60px; display: grid; gap: 16px; }
+#cartas-topo { display: grid; gap: 14px; }
+.baralhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.baralho { font: inherit; text-align: left; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 9px 11px; color: var(--texto); cursor: pointer; display: grid; gap: 5px; min-width: 0; }
+.baralho:hover { border-color: #5a5180; }
+.baralho.ativo { border-color: var(--ambar); background: #221d2c; }
+.baralho-nome { font-weight: 600; font-size: 13.5px; line-height: 1.25; }
+.baralho-conta { font-size: 12px; color: var(--suave); }
+.barra { display: block; height: 5px; background: #2a2540; border-radius: 3px; overflow: hidden; }
+.barra i { display: block; height: 100%; background: var(--verde); border-radius: 3px; transition: width .25s; }
+.cartas-filtro { font-size: 13px; color: var(--suave); display: flex; align-items: center; gap: 7px; cursor: pointer; width: fit-content; }
+#mesa { display: grid; gap: 12px; }
+.mesa-conta { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: var(--suave); }
+.mesa-conta .barra { flex: 1; }
+.mesa-conta .barra i { background: var(--ambar); }
+.carta { background: var(--painel); border: 1px solid var(--borda); border-radius: 14px; padding: 18px 22px 20px; min-height: 250px; cursor: pointer; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 5px 0 #0c0a15, 0 16px 30px rgba(0, 0, 0, .35); outline: none; animation: carta-chega .18s ease-out; }
+.carta:focus-visible { border-color: var(--ambar); }
+.carta.virada { cursor: default; border-color: #4f4778; background: #1e1a31; animation: carta-vira .22s ease-out; }
+@keyframes carta-chega { from { opacity: 0; transform: translateY(8px); } }
+@keyframes carta-vira { from { transform: rotateX(70deg); opacity: .3; } }
+.carta-cabeca { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--suave); }
+.carta-memoria { display: flex; gap: 3px; }
+.carta-memoria i { width: 9px; height: 9px; border-radius: 2px; background: #2f2947; }
+.carta-memoria i.cheio { background: var(--verde); }
+.carta .rotulo { margin: 4px 0 0; color: var(--ambar); }
+.carta.virada .rotulo { color: var(--verde); }
+.carta-texto { font-size: 18px; line-height: 1.5; text-wrap: pretty; }
+.carta-lembra { font-size: 13px; color: var(--suave); border-left: 2px solid var(--borda); padding-left: 10px; }
+.carta-codigo { margin: 0; font-size: 13px; line-height: 1.55; white-space: pre; overflow-x: auto; }
+.carta-dica { margin-top: auto; padding-top: 10px; font-size: 12px; color: #6d6690; text-align: center; }
+.mesa-botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-largo { flex: 1; padding: 11px 12px; font-size: 14px; }
+.mesa-botoes.notas .nota { flex: 1; padding: 11px 8px; font-size: 14px; font-weight: 600; }
+.nota-errei { color: var(--vermelho); }
+.nota-quase { color: var(--ambar); }
+.nota-sabia { color: var(--verde); }
+.btn.nota-errei { border-color: #6a2a35; background: #2a1219; }
+.btn.nota-quase { border-color: #6b5524; background: #2a2212; }
+.btn.nota-sabia { border-color: #2f5c35; background: #142a17; }
+.btn.nota:hover { filter: brightness(1.25); }
+.carta-fase { font: inherit; font-size: 12.5px; background: none; border: 0; color: var(--azul); cursor: pointer; padding: 4px 0; text-align: left; width: fit-content; }
+.carta-fase:disabled { color: #6d6690; cursor: default; }
+.mesa-fim, .mesa-vazia { display: grid; gap: 12px; padding: 18px 20px; }
+.mesa-placar { display: flex; gap: 16px; flex-wrap: wrap; font-weight: 600; font-size: 17px; }
+
+/* ---------- celular e tela estreita ----------
+   A fase vira uma tela só, sem rolagem de página: a cena fica em cima e as abas
+   escolhem o que aparece embaixo (missão, código, visitantes, por dentro). */
+@media (max-width: 880px) {
+  .topo { padding: 10px 14px; gap: 10px; }
+  .logo { font-size: 13px; }
+  .marca-sub, .patente-prox { display: none; }
+  .patente-nome { font-size: 8px; }
+  .patente-estrelas { margin-top: 4px; font-size: 12px; }
+  .mapa { padding: 18px 14px 48px; }
+  .intro h1 { font-size: 21px; }
+  .mundo { padding: 14px; }
+  .mundo-cabeca { gap: 12px; align-items: flex-start; }
+  .retrato { width: 60px; height: 60px; }
+  .mundo h2 { font-size: 17px; }
+  .trilha { grid-template-columns: repeat(2, 1fr); }
+  .no { min-height: 84px; }
+  .ponte { grid-template-columns: 1fr; }
+
+  body.na-fase #app { height: 100dvh; }
+  .topo-fase { padding: 7px 10px; gap: 8px; }
+  .topo-fase .btn { padding: 6px 9px; }
+  .fase-titulo { min-width: 0; flex: 1; }
+  .fase-titulo h1 { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fase-turno { font-size: 7px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fase-recorde { font-size: 11.5px; white-space: nowrap; margin-left: 0; }
+  .fase { display: flex; flex-direction: column; }
+  .col-esq { border-right: 0; flex: 1; min-height: 0; }
+  .col-dir { display: none; }
+  .fase.ver-codigo .col-esq { flex: none; }
+  .fase.ver-codigo #painel { display: none; }
+  .fase.ver-codigo .col-dir { display: flex; flex: 1; }
+  /* a cena nunca passa de um terço da tela, mantendo a proporção (os balões são medidos em %) */
+  .palco { width: min(100%, calc(32dvh * 256 / 120)); margin: 0 auto; }
+  .col-esq { background: #0c0a15; }
+  .abas, .painel { background: var(--fundo); }
+  .abas { overflow-x: auto; scrollbar-width: none; }
+  .aba { padding: 11px 12px; white-space: nowrap; flex: none; }
+  .aba-codigo { display: block; }
+  .painel { padding: 12px; }
+  .barra-editor { padding: 7px 10px; gap: 6px; }
+  .barra-editor .arquivo, .barra-editor .espaco, .barra-editor kbd { display: none; }
+  .barra-editor .btn { padding: 7px 10px; }
+  .barra-editor .btn-rodar { flex: 1; order: 9; padding: 9px 12px; }
+  .rapido { font-size: 0; gap: 0; }
+  .rapido select { font-size: 13px; padding: 6px; }
+  #editor .CodeMirror { font-size: 13px; }
+  /* campo de texto com menos de 16px faz o iPhone dar zoom sozinho ao focar */
+  .CodeMirror textarea, #console { font-size: 16px !important; }
+  .barra-editor .atalho { display: none; }
+  .depurador { max-height: 50%; }
+  .dep-barra { padding: 6px 10px; gap: 4px 8px; font-size: 12px; }
+  .dep-barra .espaco { display: none; }
+  /* linha 1: título + de quem é a execução. linha 2: parar em cada linha + próxima linha */
+  .dep-quem { flex: 1 1 calc(100% - 150px); min-width: 0; display: flex; align-items: center; gap: 6px; }
+  .dep-nome { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dep-quem .chip { flex: none; margin-left: 0; }
+  .dep-barra .passo-liga { flex: 1 0 auto; }
+  .dep-barra .btn-passo { padding: 5px 10px; }
+  .dep-cols { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 10px 10px; gap: 8px; scrollbar-width: none; }
+  .dep-col { flex: 0 0 86%; scroll-snap-align: center; }
+  .modal { padding: 12px; }
+  .modal-caixa { padding: 20px 16px; }
+  .modal-botoes .btn { flex: 1; }
+
+  .cartas-tela { padding: 16px 14px 40px; gap: 12px; }
+  .cartas-tela .intro h1 { font-size: 20px; margin-bottom: 6px; }
+  .cartas-tela .intro p { display: none; }
+  #cartas-topo { gap: 10px; }
+  /* os baralhos viram uma fileira que desliza de lado, pra carta caber na tela sem rolar */
+  .baralhos { display: flex; overflow-x: auto; scrollbar-width: none; margin: 0 -14px; padding: 0 14px; }
+  .baralho { flex: 0 0 44%; }
+  .carta { padding: 16px 16px 18px; min-height: 230px; }
+  .carta-texto { font-size: 16.5px; }
+  .mesa-botoes kbd { display: none; }
+  .mesa-botoes.notas .nota, .btn-largo { padding: 14px 8px; }
+}
+@media (max-width: 520px) {
+  .modo span { display: none; }
+  .modo { padding: 7px 11px; }
+}

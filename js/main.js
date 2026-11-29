@@ -75,11 +75,201 @@
     return icones[pelo];
   }
 
+  // ---------- topo: a marca, a troca de modo (jogo ou cartas) e a patente ----------
+  const ICONE_CARTAS =
+    '<svg class="ic" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3.5" y="6.5" width="10" height="14" rx="2" transform="rotate(-10 8.5 13.5)" fill="none" stroke="currentColor" stroke-width="2"/>' +
+    '<rect x="10" y="3.5" width="10" height="14" rx="2" transform="rotate(8 15 10.5)" fill="#14111f" stroke="currentColor" stroke-width="2"/></svg>';
+  function topoHtml(modo) {
+    const total = totalEstrelas();
+    const pat = patente(total);
+    const botao = (id, icone, texto, dica) =>
+      '<button class="modo' + (modo === id ? ' ativo' : '') + '" data-modo="' + id + '" title="' + dica + '"' + (modo === id ? ' aria-current="page"' : '') + '>' + icone + '<span>' + texto + '</span></button>';
+    return (
+      '<header class="topo"><div class="marca"><span class="logo">BECO 404</span><span class="marca-sub">plantão noturno de APIs</span></div>' +
+      '<nav class="modos" aria-label="Modo">' +
+      botao('jogo', '<img class="ic ic-gato" src="' + iconeGato('laranja') + '" alt="">', 'Jogo', 'O beco: escrever código e rodar') +
+      botao('cartas', ICONE_CARTAS, 'Cartas', 'Flashcards pra revisar o que as fases ensinam') + '</nav>' +
+      '<div class="patente"><div class="patente-nome">' + pat.nome + '</div><div class="patente-estrelas"><span class="estrela cheia">★</span> ' + total + ' / ' + maxEstrelas() +
+      (pat.proxima ? ' <span class="patente-prox">· ' + pat.proxima[1] + ' com ' + pat.proxima[0] + '</span>' : '') + '</div></div></header>'
+    );
+  }
+  function ligarModos() {
+    $('#app').querySelectorAll('.modo').forEach((b) => b.addEventListener('click', () => (b.dataset.modo === 'cartas' ? mostrarCartas() : mostrarMapa())));
+  }
+  function endereco(hash) {
+    try {
+      history.replaceState(null, '', location.pathname + location.search + hash);
+    } catch (e) {}
+  }
+
+  // ---------- cartas (flashcards) ----------
+  const TAM_RODADA = 10;
+  let mesa = null; // { baralho, fila, i, virada, placar, repetidas }
+
+  // memória de cada carta: 0 (nova ou errou) até 3. Sobe quando ela sabia, cai quando errou.
+  function memoria(id) {
+    return (estado.cartas && estado.cartas[id]) || 0;
+  }
+  function faseDaCarta(c) {
+    for (let mi = 0; mi < B.mundos.length; mi++) {
+      const ni = B.mundos[mi].niveis.findIndex((n) => n.id === c.fase);
+      if (ni >= 0) return { mi, ni, mundo: B.mundos[mi], nivel: B.mundos[mi].niveis[ni] };
+    }
+    return null;
+  }
+  function soPassei() {
+    if (estado.cartasSoPassei !== undefined) return estado.cartasSoPassei;
+    return !LIVRE && B.mundos.some((m) => m.niveis.some(feito));
+  }
+  function cartasDe(baralho, filtrar) {
+    return B.cartas.filter((c) => {
+      if (baralho !== 'tudo' && c.b !== baralho) return false;
+      if (!filtrar) return true;
+      const f = faseDaCarta(c);
+      return f && feito(f.nivel);
+    });
+  }
+  function embaralhar(lista) {
+    const a = lista.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  function novaRodada(baralho) {
+    // primeiro as que ela menos sabe; entre iguais, sorteio
+    const lista = embaralhar(cartasDe(baralho, soPassei())).sort((a, b) => memoria(a.id) - memoria(b.id));
+    mesa = { baralho, fila: lista.slice(0, TAM_RODADA), i: 0, virada: false, placar: { errei: 0, quase: 0, sabia: 0 }, repetidas: {} };
+  }
+
+  function mostrarCartas(baralho) {
+    if (atual) sairDaFase();
+    document.body.className = 'nas-cartas';
+    novaRodada(baralho || (mesa && mesa.baralho) || 'tudo');
+    $('#app').innerHTML = topoHtml('cartas') + '<main class="cartas-tela"><div id="cartas-topo"></div><div id="mesa"></div></main>';
+    ligarModos();
+    endereco('#cartas');
+    pintarBaralhos();
+    pintarMesa();
+    window.scrollTo(0, 0);
+  }
+
+  function pintarBaralhos() {
+    const baralhos = [{ id: 'tudo', nome: 'Tudo' }].concat(B.mundos.map((m) => ({ id: m.id, nome: m.assunto.split(/[:,]/)[0] })));
+    const h = baralhos
+      .map((b) => {
+        const todas = cartasDe(b.id, false);
+        const firmes = todas.filter((c) => memoria(c.id) >= 2).length;
+        return (
+          '<button class="baralho' + (mesa.baralho === b.id ? ' ativo' : '') + '" data-b="' + b.id + '"><span class="baralho-nome">' + esc(b.nome) + '</span>' +
+          '<span class="baralho-conta">' + firmes + ' de ' + todas.length + ' firmes</span><span class="barra"><i style="width:' + Math.round((firmes / Math.max(1, todas.length)) * 100) + '%"></i></span></button>'
+        );
+      })
+      .join('');
+    $('#cartas-topo').innerHTML =
+      '<section class="intro"><h1>Cartas do plantão</h1><p>Uma pergunta por carta, tirada das fases do jogo. Responda de cabeça, vire a carta e diga com honestidade se sabia. As que você errar voltam primeiro.</p></section>' +
+      '<div class="baralhos">' + h + '</div>' +
+      '<label class="cartas-filtro"><input type="checkbox" id="so-passei"' + (soPassei() ? ' checked' : '') + '> só cartas das fases que eu já passei</label>';
+    $('#cartas-topo').querySelectorAll('.baralho').forEach((b) =>
+      b.addEventListener('click', () => {
+        novaRodada(b.dataset.b);
+        pintarBaralhos();
+        pintarMesa();
+      })
+    );
+    $('#so-passei').addEventListener('change', (e) => {
+      estado.cartasSoPassei = e.target.checked;
+      salvar();
+      novaRodada(mesa.baralho);
+      pintarMesa();
+    });
+  }
+
+  function pintarMesa() {
+    const el = $('#mesa');
+    if (!el) return;
+    if (!mesa.fila.length) {
+      el.innerHTML =
+        '<div class="caixa mesa-vazia"><p>Nenhuma carta aqui ainda: você não passou de nenhuma fase deste baralho.</p>' +
+        '<div class="mesa-botoes"><button class="btn btn-rodar" id="c-todas">Mostrar todas mesmo assim</button><button class="btn btn-fantasma" id="c-jogo">Ir jogar</button></div></div>';
+      $('#c-todas').addEventListener('click', () => {
+        estado.cartasSoPassei = false;
+        salvar();
+        novaRodada(mesa.baralho);
+        pintarBaralhos();
+        pintarMesa();
+      });
+      $('#c-jogo').addEventListener('click', mostrarMapa);
+      return;
+    }
+    if (mesa.i >= mesa.fila.length) {
+      const p = mesa.placar;
+      const frase = !p.errei && !p.quase ? 'Sabia todas. O beco está em boas mãos.' : p.errei > p.sabia ? 'Mais erro que acerto. Normal na primeira volta: as erradas voltam primeiro.' : 'Boa rodada. As que ficaram no quase e no errei voltam primeiro.';
+      el.innerHTML =
+        '<div class="caixa mesa-fim"><div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
+        '<p>' + frase + '</p><div class="mesa-botoes"><button class="btn btn-rodar" id="c-mais">Mais uma rodada</button><button class="btn btn-fantasma" id="c-jogo">Voltar pro jogo</button></div></div>';
+      $('#c-mais').addEventListener('click', () => {
+        novaRodada(mesa.baralho);
+        pintarMesa();
+      });
+      $('#c-jogo').addEventListener('click', mostrarMapa);
+      return;
+    }
+    const c = mesa.fila[mesa.i];
+    const f = faseDaCarta(c);
+    const m = memoria(c.id);
+    const pre = (codigo) => (codigo ? '<pre class="carta-codigo">' + esc(codigo) + '</pre>' : '');
+    let h =
+      '<div class="mesa-conta"><span>carta ' + (mesa.i + 1) + ' de ' + mesa.fila.length + '</span><span class="barra"><i style="width:' + Math.round((mesa.i / mesa.fila.length) * 100) + '%"></i></span></div>' +
+      '<div class="carta' + (mesa.virada ? ' virada' : '') + '" id="carta" tabindex="0" role="button" aria-label="' + (mesa.virada ? 'Resposta' : 'Pergunta. Toque pra ver a resposta') + '">' +
+      '<div class="carta-cabeca"><span class="carta-baralho">' + esc(f.mundo.nome) + ' · fase ' + (f.ni + 1) + '</span>' +
+      '<span class="carta-memoria" title="Memória desta carta: sobe quando você sabia, zera quando errou">' + [1, 2, 3].map((k) => '<i class="' + (k <= m ? 'cheio' : '') + '"></i>').join('') + '</span></div>';
+    if (!mesa.virada) {
+      h += '<div class="rotulo">PERGUNTA</div><div class="carta-texto">' + c.p + '</div>' + pre(c.pc) + '<div class="carta-dica">toque na carta pra ver a resposta</div>';
+    } else {
+      h += '<div class="carta-lembra">' + c.p + '</div><div class="rotulo">RESPOSTA</div><div class="carta-texto">' + c.r + '</div>' + pre(c.rc);
+    }
+    h += '</div>';
+    if (!mesa.virada) h += '<div class="mesa-botoes"><button class="btn btn-rodar btn-largo" id="c-virar">Ver resposta <kbd>espaço</kbd></button></div>';
+    else
+      h +=
+        '<div class="mesa-botoes notas"><button class="btn nota nota-errei" data-n="errei">Errei <kbd>1</kbd></button><button class="btn nota nota-quase" data-n="quase">Quase <kbd>2</kbd></button><button class="btn nota nota-sabia" data-n="sabia">Sabia <kbd>3</kbd></button></div>' +
+        '<button class="carta-fase" id="c-fase"' + (liberado(f.mi, f.ni) ? '' : ' disabled') + '>' + (liberado(f.mi, f.ni) ? '▶ abrir no jogo: ' + esc(f.nivel.titulo) : 'fase ainda trancada: ' + esc(f.nivel.titulo)) + '</button>';
+    el.innerHTML = h;
+    $('#carta').addEventListener('click', virarCarta);
+    if ($('#c-virar')) $('#c-virar').addEventListener('click', virarCarta);
+    el.querySelectorAll('.nota').forEach((b) => b.addEventListener('click', () => notaCarta(b.dataset.n)));
+    if ($('#c-fase')) $('#c-fase').addEventListener('click', () => abrirNivel(f.mi, f.ni));
+  }
+
+  function virarCarta() {
+    if (!mesa || mesa.virada || mesa.i >= mesa.fila.length) return;
+    mesa.virada = true;
+    pintarMesa();
+  }
+  function notaCarta(nota) {
+    if (!mesa || !mesa.virada) return;
+    const c = mesa.fila[mesa.i];
+    const m = memoria(c.id);
+    estado.cartas = estado.cartas || {};
+    estado.cartas[c.id] = nota === 'sabia' ? Math.min(3, m + 1) : nota === 'quase' ? Math.min(m, 1) : 0;
+    salvar();
+    mesa.placar[nota]++;
+    // carta errada volta uma vez no fim da mesma rodada
+    if (nota === 'errei' && !mesa.repetidas[c.id]) {
+      mesa.repetidas[c.id] = true;
+      mesa.fila.push(c);
+    }
+    mesa.i++;
+    mesa.virada = false;
+    pintarBaralhos();
+    pintarMesa();
+  }
+
   // ---------- mapa ----------
   function mostrarMapa() {
     if (atual) sairDaFase();
-    const total = totalEstrelas();
-    const pat = patente(total);
     const mundos = B.mundos
       .map((m, mi) => {
         const aberto = liberado(mi, 0);
@@ -115,15 +305,15 @@
     ).join('');
 
     $('#app').innerHTML =
-      '<header class="topo"><div class="marca"><span class="logo">BECO 404</span><span class="marca-sub">plantão noturno de APIs</span></div>' +
-      '<div class="patente"><div class="patente-nome">' + pat.nome + '</div><div class="patente-estrelas"><span class="estrela cheia">★</span> ' + total + ' / ' + maxEstrelas() +
-      (pat.proxima ? ' <span class="patente-prox">· ' + pat.proxima[1] + ' com ' + pat.proxima[0] + '</span>' : '') + '</div></div></header>' +
+      topoHtml('jogo') +
       '<main class="mapa"><section class="intro"><h1>Cada gato na porta é uma requisição.</h1>' +
       '<p>Você é a plantonista nova. Escreve o código, aperta <b>Rodar</b> e descobre quem entra e quem fica do lado de fora. ' +
       'Código de verdade: Python de Lambda, rotas de API Gateway e TypeScript com RxJS, tudo rodando aqui no navegador.</p>' +
       '<p class="intro-regra"><span class="estrela cheia">★★★</span> no máximo 1 dica e 5 tentativas &nbsp; <span class="estrela cheia">★★</span> pediu a segunda dica ou passou de 5 tentativas &nbsp; <span class="estrela cheia">★</span> resolveu de algum jeito</p></section>' +
       mundos + obras + '</main>';
     document.body.className = 'no-mapa';
+    ligarModos();
+    endereco('');
     $('#app').querySelectorAll('.no:not([disabled])').forEach((b) => b.addEventListener('click', () => abrirNivel(+b.dataset.m, +b.dataset.n)));
     window.scrollTo(0, 0);
   }
@@ -247,17 +437,18 @@
       '<header class="topo topo-fase"><button class="btn btn-fantasma" id="voltar">← Mapa</button>' +
       '<div class="fase-titulo"><span class="fase-turno">TURNO ' + (mi + 1) + ' · ' + esc(mundo.nome) + '</span>' +
       '<h1>' + (nivel.chefe ? '<span class="selo-chefe">CHEFE</span> ' : 'Fase ' + (ni + 1) + ': ') + esc(nivel.titulo) + '</h1></div>' +
-      '<div class="fase-recorde" id="recorde"></div></header>' +
+      '<div class="fase-recorde" id="recorde"></div>' +
+      '<button class="btn btn-fantasma btn-icone" id="ir-cartas" title="Flashcards deste turno" aria-label="Flashcards deste turno">' + ICONE_CARTAS + '</button></header>' +
       '<div class="fase"><section class="col-esq">' +
       '<div class="palco" id="palco"><canvas id="cena"></canvas><div class="sobre" id="sobre"><div class="placa">BECO 404</div></div></div>' +
-      '<div class="abas"><button class="aba" data-aba="missao">Missão</button><button class="aba" data-aba="visitantes">Visitantes <span id="placar"></span></button>' +
+      '<div class="abas"><button class="aba" data-aba="missao">Missão</button><button class="aba aba-codigo" data-aba="codigo">Código</button><button class="aba" data-aba="visitantes">Visitantes <span id="placar"></span></button>' +
       '<button class="aba aba-dentro" data-aba="dentro" title="Mostra as tags HTML da cena e o JavaScript mexendo nelas">&lt;/&gt; Por dentro</button></div>' +
       '<div class="painel" id="painel"></div></section>' +
       '<section class="col-dir"><div class="barra-editor"><span class="arquivo">' + esc(mundo.arquivo) + '</span><span class="espaco"></span>' +
       '<button class="btn btn-fantasma" id="dica">Dica</button><button class="btn btn-fantasma" id="reiniciar">Reiniciar</button>' +
       '<button class="btn btn-fantasma oculto" id="solucao">Ver solução</button>' +
       '<label class="rapido" title="Velocidade dos gatos na cena">velocidade <select id="velocidade"><option value="lento">lenta</option><option value="normal">normal</option><option value="rapido">rápida</option></select></label>' +
-      '<button class="btn btn-rodar" id="rodar">▶ Rodar <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button></div>' +
+      '<button class="btn btn-rodar" id="rodar">▶ Rodar <span class="atalho"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></button></div>' +
       '<div id="editor"></div>' + (nivel.tipo === 'python' ? htmlDepurador() : '') + '</section></div>';
 
     atual = { mi, ni, mundo, nivel, resultados: null, mostrados: 0, revelado: false, rodando: false, aba: 'missao', aberto: -1, erroGeral: null, logJs: [], htmlAntes: [] };
@@ -278,6 +469,7 @@
     ligarDepurador();
 
     $('#voltar').addEventListener('click', mostrarMapa);
+    $('#ir-cartas').addEventListener('click', () => mostrarCartas(mundo.id));
     $('#rodar').addEventListener('click', rodar);
     $('#dica').addEventListener('click', pedirDica);
     $('#reiniciar').addEventListener('click', reiniciar);
@@ -315,10 +507,19 @@
     $('#app').querySelectorAll('.aba').forEach((a) => a.classList.toggle('ativa', a.dataset.aba === aba));
     $('#palco').classList.toggle('raio-x', aba === 'dentro');
     atual.cena.raioX = aba === 'dentro';
+    // no celular o editor é uma aba: a cena fica em cima e embaixo aparece o painel OU o código
+    $('.fase').classList.toggle('ver-codigo', aba === 'codigo');
     if (aba === 'missao') painelMissao();
     else if (aba === 'dentro') painelDentro();
+    else if (aba === 'codigo') atual.editor.ajustar();
     else painelVisitantes();
   }
+  const telaPequena = window.matchMedia('(max-width: 880px)');
+  telaPequena.addEventListener('change', () => {
+    if (!atual) return;
+    if (!telaPequena.matches && atual.aba === 'codigo') trocarAba('missao'); // tela grande não tem aba Código
+    atual.editor.ajustar();
+  });
 
   /* Aba "Por dentro": as tags HTML da cena lidas da página de verdade, e o JavaScript
      que a cena acabou de rodar. Serve pra explicar o que é frontend. */
@@ -566,9 +767,19 @@
       const p = dep.passos[k];
       atual.editor.apontar(p.n, p.ate, p.t === 'x');
       pintarDepurador();
+      // no celular as três colunas viram um carrossel: ele acompanha entrou, rodando, saiu
+      if (!dep.carga) mostrarColuna(k === 0 ? 0 : k === n - 1 ? 2 : 1);
       if (pararNaLinha) await esperarLinha();
       else await new Promise((ok) => setTimeout(ok, k === n - 1 ? ms * 1.5 : ms));
     }
+  }
+
+  function mostrarColuna(qual) {
+    const trilho = $('.dep-cols');
+    if (!trilho || !telaPequena.matches || trilho.dataset.col === String(qual)) return;
+    trilho.dataset.col = qual; // só rola quando muda de coluna, pra não brigar com o dedo dela
+    const col = trilho.children[qual];
+    trilho.scrollTo({ left: col.offsetLeft - trilho.offsetLeft - 10, behavior: 'smooth' });
   }
 
   // Depois da cena: mostra, parado, o que entrou e saiu pra um visitante.
@@ -705,8 +916,8 @@
     }
     const vis = dep.carga ? null : atual.nivel.visitantes[dep.i];
     $('#dep-quem').innerHTML = dep.carga
-      ? 'cold start · antes do primeiro gato'
-      : 'gato ' + (dep.i + 1) + ' de ' + atual.nivel.visitantes.length + ' · <b>' + esc(vis.nome) + '</b> · <code>' + esc(vis.pedido) + '</code>' +
+      ? '<span class="dep-nome">cold start · antes do primeiro gato</span>'
+      : '<span class="dep-nome">gato ' + (dep.i + 1) + ' de ' + atual.nivel.visitantes.length + ' · <b>' + esc(vis.nome) + '</b> · <code>' + esc(vis.pedido) + '</code></span>' +
         (dep.parado && !atual.rodando ? ' <button class="chip" id="dep-de-novo" type="button">↻ ver linha por linha</button>' : '');
     const deNovo = $('#dep-de-novo');
     if (deNovo) deNovo.addEventListener('click', () => repassar(dep.i));
@@ -820,7 +1031,7 @@
     atual.cena.limpar();
     limparDepurador();
     atualizarBarra();
-    trocarAba('missao');
+    trocarAba(atual.aba === 'codigo' ? 'codigo' : 'missao');
   }
 
   function verSolucao() {
@@ -854,8 +1065,8 @@
     atual.codigoRodado = codigo;
     atual.carregando = nivel.tipo === 'python' ? 'Acordando o Python… (na primeira vez demora uns segundos, igual cold start)' : nivel.tipo === 'ts' ? 'Preparando o TypeScript…' : null;
     atual.logJs = [];
-    if (atual.aba !== 'dentro') trocarAba('visitantes');
-    else painelDentro();
+    if (atual.aba === 'dentro') painelDentro();
+    else if (atual.aba !== 'codigo') trocarAba('visitantes'); // no celular, quem rodou da aba Código fica nela
     atualizarBarra();
 
     let r;
@@ -875,7 +1086,8 @@
     if (r.erroGeral) {
       atual.erroGeral = r.erroGeral;
       atual.cena.lampada = 'falha';
-      trocarAba('visitantes');
+      // na aba Código o recado já aparece na linha; sem linha, a explicação está em Visitantes
+      if (!(atual.aba === 'codigo' && comErro && comErro.linha && comErro.pt)) trocarAba('visitantes');
     } else {
       atual.revelado = true;
       atual.resultados = r.resultados;
@@ -979,6 +1191,14 @@
       e.preventDefault();
       rodar();
     }
+    // cartas: espaço vira, 1 / 2 / 3 dão a nota
+    if (!atual && mesa && document.body.className === 'nas-cartas' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const noBotao = e.target.closest && e.target.closest('button, input, select, a');
+      if ((e.key === ' ' || e.key === 'Enter') && !mesa.virada && !noBotao) {
+        e.preventDefault();
+        virarCarta();
+      } else if (mesa.virada && { 1: 1, 2: 1, 3: 1 }[e.key]) notaCarta({ 1: 'errei', 2: 'quase', 3: 'sabia' }[e.key]);
+    }
   });
 
   /* Conferência das fases: roda a solução (tem que passar em tudo) e o código inicial
@@ -998,10 +1218,20 @@
         });
       }
     }
+    // toda carta tem que apontar pra um baralho e uma fase que existem, sem id repetido
+    const vistos = {};
+    B.cartas.forEach((c) => {
+      const f = faseDaCarta(c);
+      const problema = vistos[c.id] ? 'id repetido' : !f ? 'fase ' + c.fase + ' não existe' : f.mundo.id !== c.b ? 'baralho ' + c.b + ' não é o da fase' : !c.p || !c.r ? 'sem pergunta ou resposta' : null;
+      vistos[c.id] = true;
+      if (problema) saida.push({ id: 'carta ' + c.id, solucaoPassa: false, inicialFalha: true, problema });
+    });
     return saida;
   };
   B.abrirNivel = abrirNivel;
   B.mostrarMapa = mostrarMapa;
+  B.mostrarCartas = mostrarCartas;
 
-  mostrarMapa();
+  if (location.hash.indexOf('#cartas') === 0) mostrarCartas();
+  else mostrarMapa();
 })();

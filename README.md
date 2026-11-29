@@ -40,6 +40,14 @@ Nas fases de Python tem um **depurador** embaixo do editor. Enquanto o gato espe
 
 A velocidade dos gatos na cena é escolhida ao lado do botão Rodar: lenta, normal ou rápida.
 
+## Cartas (flashcards)
+
+No topo tem dois modos: **Jogo** e **Cartas**. As cartas são 39 perguntas tiradas das fases (14 de Lambda, 11 de API Gateway, 14 de TypeScript e RxJS). Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
+
+## No celular
+
+Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: entrou, rodando, saiu.
+
 Estrelas: 3 com no máximo 1 dica e 5 tentativas, 2 se pediu a segunda dica ou passou de 5 tentativas, 1 se viu a solução. **Reiniciar** zera a fase pra tentar as 3 de novo.
 
 ## Pra quem ensina
@@ -57,10 +65,13 @@ index.html
 css/estilo.css
 js/runners.js        executa Python, o simulador de gateway e TypeScript
 js/cena.js           o beco e os gatos em pixel art, desenhados por código
-js/main.js           mapa, tela da fase, estrelas e progresso
+js/main.js           mapa, tela da fase, cartas, estrelas e progresso
+js/cartas.js         as perguntas e respostas dos flashcards
 js/niveis/*.js       um arquivo por turno, com todas as fases
 assets/              retratos dos gatos de cada turno
 legado/              o painel de cards antigo (não é usado pelo jogo)
 ```
 
 Pra criar uma fase, copie um objeto dentro de `js/niveis/` e preencha `sabe`, `aqui`, `missao`, `inicial`, `solucao`, `dicas`, `visitantes` e `relatorio`. Depois rode `await BECO.testarTudo()`.
+
+Pra criar uma carta, acrescente um objeto em `js/cartas.js` com `id`, `b` (o id do turno), `fase`, `p` (pergunta) e `r` (resposta); `pc` e `rc` são blocos de código opcionais. O `testarTudo()` também confere se toda carta aponta pra uma fase que existe.
