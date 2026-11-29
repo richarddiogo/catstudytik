@@ -195,7 +195,7 @@
      Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
      figurinha (3 s). Um clique fecha antes. Errar é o normal aqui, então não é um modal. */
   const PERDEU_IMG = 'assets/festa/gatinho.webp';
-  const PERDEU_SOM = 'assets/festa/gatinho.mp3'; // explosão feita por código: começa em silêncio e estoura junto com a figurinha
+  const PERDEU_SOM = 'assets/festa/gatinho.mp3?v=2'; // miado e explosão feitos por código, no tempo da figurinha (o miado até 1,15 s, depois o estouro)
   let gatinho = null; // a figurinha baixada uma vez; cada aparição ganha um endereço novo e recomeça do início
   let derrotaRelogio = null;
   let bumSom = null;
