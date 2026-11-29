@@ -44,9 +44,13 @@ A velocidade dos gatos na cena é escolhida ao lado do botão Rodar: lenta, norm
 
 No topo tem dois modos: **Jogo** e **Cartas**. As cartas são 39 perguntas tiradas das fases (14 de Lambda, 11 de API Gateway, 14 de TypeScript e RxJS). Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
 
+## Parabéns com o jacaré
+
+Quando ela passa de uma fase, o modal de vitória abre com o jacaré dançando e a música da figurinha, debaixo de um "Você acertou!". O mesmo aparece ao fechar uma rodada de cartas sem nenhum "Errei". A figurinha é uma imagem animada (`assets/festa/jacare.webp`) e o som é um áudio à parte (`assets/festa/jacare.mp3`, já gravado mais baixo), que toca uma vez. O botão **Desligar o som** fica embaixo da figurinha e a escolha é lembrada no navegador; com o som ligado, aparece também "ouvir de novo" quando a música acaba.
+
 ## No celular
 
-Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: entrou, rodando, saiu.
+Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: entrou, rodando, saiu. As cartas também viram uma tela só: os quatro baralhos numa linha, a carta ocupando o meio e os botões presos embaixo.
 
 Estrelas: 3 com no máximo 1 dica e 5 tentativas, 2 se pediu a segunda dica ou passou de 5 tentativas, 1 se viu a solução. **Reiniciar** zera a fase pra tentar as 3 de novo.
 

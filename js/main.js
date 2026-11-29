@@ -102,6 +102,93 @@
     } catch (e) {}
   }
 
+  /* ---------- festa: o jacaré dançando (com som) quando ela acerta ----------
+     A figurinha é uma imagem animada, que sempre se mexe. O som é um áudio à parte,
+     que toca uma vez, mais baixo, e pode ser desligado (a escolha fica guardada). */
+  const FESTA_IMG = 'assets/festa/jacare.webp';
+  const FESTA_SOM = 'assets/festa/jacare.mp3';
+  const ICONE_SOM =
+    '<svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
+  const ICONE_MUDO =
+    '<svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+  let festaSom = null;
+  const festa = { tocando: false, barrado: false, livre: false };
+  function audioFesta() {
+    if (!festaSom) {
+      festaSom = new Audio();
+      festaSom.preload = 'auto';
+      festaSom.src = FESTA_SOM;
+      festaSom.volume = 0.7; // o arquivo já foi gravado mais baixo; isto abaixa mais um pouco
+      festaSom.addEventListener('ended', () => {
+        festa.tocando = false;
+        pintarSomFesta();
+      });
+    }
+    return festaSom;
+  }
+  // O navegador só deixa tocar som fora de um clique se o áudio já tiver sido tocado dentro de um.
+  // Por isso o Rodar e a nota da carta "destravam" o áudio (toca e pausa na hora, sem sair som).
+  function destravarFesta() {
+    if (festa.livre || estado.somDesligado) return;
+    festa.livre = true;
+    new Image().src = FESTA_IMG; // já vai baixando a figurinha
+    const a = audioFesta();
+    const p = a.play();
+    a.pause();
+    if (p && p.catch) p.catch(() => {});
+  }
+  function festaHtml(texto) {
+    return (
+      '<div class="festa"><div class="festa-palco"><img class="festa-img" src="' + FESTA_IMG + '" alt="Jacaré dançando" width="168" height="168"></div>' +
+      '<div class="festa-texto">' + texto + '</div>' +
+      '<div class="festa-som"><button class="btn btn-fantasma" id="festa-som" type="button"></button><button class="chip oculto" id="festa-de-novo" type="button"></button></div></div>'
+    );
+  }
+  function pintarSomFesta() {
+    const b = $('#festa-som');
+    if (!b) return;
+    const desligado = !!estado.somDesligado;
+    b.innerHTML = (desligado ? ICONE_MUDO : ICONE_SOM) + '<span>' + (desligado ? 'Som desligado · ligar' : 'Desligar o som') + '</span>';
+    b.classList.toggle('desligado', desligado);
+    b.setAttribute('aria-pressed', String(!desligado));
+    const n = $('#festa-de-novo');
+    n.classList.toggle('oculto', desligado || festa.tocando);
+    n.textContent = festa.barrado ? '▶ tocar o som' : '↻ ouvir de novo';
+  }
+  function tocarSomFesta() {
+    const a = audioFesta();
+    festa.barrado = false;
+    festa.tocando = true;
+    try {
+      a.currentTime = 0;
+    } catch (e) {}
+    const p = a.play();
+    if (p && p.catch)
+      p.catch(() => {
+        // o navegador barrou o som: o jacaré dança calado e aparece o botão de tocar
+        festa.tocando = false;
+        festa.barrado = true;
+        pintarSomFesta();
+      });
+    pintarSomFesta();
+  }
+  function comecarFesta() {
+    $('#festa-som').addEventListener('click', () => {
+      estado.somDesligado = !estado.somDesligado;
+      salvar();
+      if (estado.somDesligado) pararFesta();
+      else tocarSomFesta();
+      pintarSomFesta();
+    });
+    $('#festa-de-novo').addEventListener('click', tocarSomFesta);
+    if (estado.somDesligado) pintarSomFesta();
+    else tocarSomFesta();
+  }
+  function pararFesta() {
+    festa.tocando = false;
+    if (festaSom) festaSom.pause(); // áudio não mora na página: se ninguém pausar, ele segue tocando
+  }
+
   // ---------- cartas (flashcards) ----------
   const TAM_RODADA = 10;
   let mesa = null; // { baralho, fila, i, virada, placar, repetidas }
@@ -145,6 +232,7 @@
 
   function mostrarCartas(baralho) {
     if (atual) sairDaFase();
+    pararFesta();
     document.body.className = 'nas-cartas';
     novaRodada(baralho || (mesa && mesa.baralho) || 'tudo');
     $('#app').innerHTML = topoHtml('cartas') + '<main class="cartas-tela"><div id="cartas-topo"></div><div id="mesa"></div></main>';
@@ -156,21 +244,23 @@
   }
 
   function pintarBaralhos() {
-    const baralhos = [{ id: 'tudo', nome: 'Tudo' }].concat(B.mundos.map((m) => ({ id: m.id, nome: m.assunto.split(/[:,]/)[0] })));
+    const CURTOS = { lambda: 'Lambda', gateway: 'Gateway', rxjs: 'TS e RxJS' }; // nome que cabe no celular
+    const baralhos = [{ id: 'tudo', nome: 'Tudo', curto: 'Tudo' }].concat(B.mundos.map((m) => ({ id: m.id, nome: m.assunto.split(/[:,]/)[0], curto: CURTOS[m.id] || m.nome })));
     const h = baralhos
       .map((b) => {
         const todas = cartasDe(b.id, false);
         const firmes = todas.filter((c) => memoria(c.id) >= 2).length;
         return (
-          '<button class="baralho' + (mesa.baralho === b.id ? ' ativo' : '') + '" data-b="' + b.id + '"><span class="baralho-nome">' + esc(b.nome) + '</span>' +
-          '<span class="baralho-conta">' + firmes + ' de ' + todas.length + ' firmes</span><span class="barra"><i style="width:' + Math.round((firmes / Math.max(1, todas.length)) * 100) + '%"></i></span></button>'
+          '<button class="baralho' + (mesa.baralho === b.id ? ' ativo' : '') + '" data-b="' + b.id + '" title="' + esc(b.nome) + ': ' + firmes + ' de ' + todas.length + ' cartas firmes">' +
+          '<span class="baralho-nome"><span class="so-largo">' + esc(b.nome) + '</span><span class="so-estreito">' + esc(b.curto) + '</span></span>' +
+          '<span class="baralho-conta">' + firmes + ' de ' + todas.length + '<span class="so-largo"> firmes</span></span><span class="barra"><i style="width:' + Math.round((firmes / Math.max(1, todas.length)) * 100) + '%"></i></span></button>'
         );
       })
       .join('');
     $('#cartas-topo').innerHTML =
       '<section class="intro"><h1>Cartas do plantão</h1><p>Uma pergunta por carta, tirada das fases do jogo. Responda de cabeça, vire a carta e diga com honestidade se sabia. As que você errar voltam primeiro.</p></section>' +
       '<div class="baralhos">' + h + '</div>' +
-      '<label class="cartas-filtro"><input type="checkbox" id="so-passei"' + (soPassei() ? ' checked' : '') + '> só cartas das fases que eu já passei</label>';
+      '<label class="cartas-filtro"><input type="checkbox" id="so-passei"' + (soPassei() ? ' checked' : '') + '> só das fases que eu já passei</label>';
     $('#cartas-topo').querySelectorAll('.baralho').forEach((b) =>
       b.addEventListener('click', () => {
         novaRodada(b.dataset.b);
@@ -189,6 +279,7 @@
   function pintarMesa() {
     const el = $('#mesa');
     if (!el) return;
+    pararFesta();
     if (!mesa.fila.length) {
       el.innerHTML =
         '<div class="caixa mesa-vazia"><p>Nenhuma carta aqui ainda: você não passou de nenhuma fase deste baralho.</p>' +
@@ -206,14 +297,16 @@
     if (mesa.i >= mesa.fila.length) {
       const p = mesa.placar;
       const frase = !p.errei && !p.quase ? 'Sabia todas. O beco está em boas mãos.' : p.errei > p.sabia ? 'Mais erro que acerto. Normal na primeira volta: as erradas voltam primeiro.' : 'Boa rodada. As que ficaram no quase e no errei voltam primeiro.';
+      const semErro = !p.errei && p.sabia > 0;
       el.innerHTML =
-        '<div class="caixa mesa-fim"><div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
+        '<div class="caixa mesa-fim">' + (semErro ? festaHtml('RODADA SEM ERRO!') : '') + '<div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
         '<p>' + frase + '</p><div class="mesa-botoes"><button class="btn btn-rodar" id="c-mais">Mais uma rodada</button><button class="btn btn-fantasma" id="c-jogo">Voltar pro jogo</button></div></div>';
       $('#c-mais').addEventListener('click', () => {
         novaRodada(mesa.baralho);
         pintarMesa();
       });
       $('#c-jogo').addEventListener('click', mostrarMapa);
+      if (semErro) comecarFesta();
       return;
     }
     const c = mesa.fila[mesa.i];
@@ -228,14 +321,14 @@
     if (!mesa.virada) {
       h += '<div class="rotulo">PERGUNTA</div><div class="carta-texto">' + c.p + '</div>' + pre(c.pc) + '<div class="carta-dica">toque na carta pra ver a resposta</div>';
     } else {
-      h += '<div class="carta-lembra">' + c.p + '</div><div class="rotulo">RESPOSTA</div><div class="carta-texto">' + c.r + '</div>' + pre(c.rc);
+      h += '<div class="carta-lembra">' + c.p + '</div><div class="rotulo">RESPOSTA</div><div class="carta-texto">' + c.r + '</div>' + pre(c.rc) +
+        '<button class="carta-fase" id="c-fase"' + (liberado(f.mi, f.ni) ? '' : ' disabled') + '>' + (liberado(f.mi, f.ni) ? '▶ abrir no jogo: ' + esc(f.nivel.titulo) : 'fase ainda trancada: ' + esc(f.nivel.titulo)) + '</button>';
     }
     h += '</div>';
     if (!mesa.virada) h += '<div class="mesa-botoes"><button class="btn btn-rodar btn-largo" id="c-virar">Ver resposta <kbd>espaço</kbd></button></div>';
     else
       h +=
-        '<div class="mesa-botoes notas"><button class="btn nota nota-errei" data-n="errei">Errei <kbd>1</kbd></button><button class="btn nota nota-quase" data-n="quase">Quase <kbd>2</kbd></button><button class="btn nota nota-sabia" data-n="sabia">Sabia <kbd>3</kbd></button></div>' +
-        '<button class="carta-fase" id="c-fase"' + (liberado(f.mi, f.ni) ? '' : ' disabled') + '>' + (liberado(f.mi, f.ni) ? '▶ abrir no jogo: ' + esc(f.nivel.titulo) : 'fase ainda trancada: ' + esc(f.nivel.titulo)) + '</button>';
+        '<div class="mesa-botoes notas"><button class="btn nota nota-errei" data-n="errei">Errei <kbd>1</kbd></button><button class="btn nota nota-quase" data-n="quase">Quase <kbd>2</kbd></button><button class="btn nota nota-sabia" data-n="sabia">Sabia <kbd>3</kbd></button></div>';
     el.innerHTML = h;
     $('#carta').addEventListener('click', virarCarta);
     if ($('#c-virar')) $('#c-virar').addEventListener('click', virarCarta);
@@ -250,6 +343,7 @@
   }
   function notaCarta(nota) {
     if (!mesa || !mesa.virada) return;
+    destravarFesta();
     const c = mesa.fila[mesa.i];
     const m = memoria(c.id);
     estado.cartas = estado.cartas || {};
@@ -270,6 +364,7 @@
   // ---------- mapa ----------
   function mostrarMapa() {
     if (atual) sairDaFase();
+    pararFesta();
     const mundos = B.mundos
       .map((m, mi) => {
         const aberto = liberado(mi, 0);
@@ -429,6 +524,7 @@
 
   function abrirNivel(mi, ni) {
     if (atual) sairDaFase();
+    pararFesta();
     const mundo = B.mundos[mi];
     const nivel = mundo.niveis[ni];
     const d = dados(nivel.id);
@@ -1045,6 +1141,7 @@
 
   async function rodar() {
     if (!atual || atual.rodando) return;
+    destravarFesta();
     const sessao = atual;
     const nivel = atual.nivel;
     const d = dados(nivel.id);
@@ -1162,7 +1259,7 @@
     const m = document.createElement('div');
     m.className = 'modal';
     m.innerHTML =
-      '<div class="modal-caixa"><div class="modal-estrelas">' + estrelasHtml(n) + '</div>' +
+      '<div class="modal-caixa">' + festaHtml('VOCÊ ACERTOU!') + '<div class="modal-estrelas">' + estrelasHtml(n) + '</div>' +
       '<h2>' + (fimDoTurno ? 'Turno encerrado' : 'Porta limpa') + '</h2>' +
       '<p class="modal-sub">' + (motivos.length ? motivos.join(', ') + '. Dá pra buscar as 3 estrelas com <b>Reiniciar</b>.' : 'Resolvido em ' + d.tentativas + (d.tentativas === 1 ? ' tentativa.' : ' tentativas.')) + '</p>' +
       (depois !== antes ? '<p class="modal-patente">Nova patente: <b>' + depois + '</b></p>' : '') +
@@ -1171,7 +1268,11 @@
       '<div class="modal-botoes"><button class="btn btn-fantasma" id="m-ficar">Ficar aqui</button><button class="btn btn-fantasma" id="m-mapa">Mapa</button>' +
       (temProxima ? '<button class="btn btn-rodar" id="m-prox">Próxima fase →</button>' : proxMundo ? '<button class="btn btn-rodar" id="m-prox">Próximo turno →</button>' : '') + '</div></div>';
     document.body.appendChild(m);
-    const fechar = () => m.remove();
+    comecarFesta();
+    const fechar = () => {
+      pararFesta();
+      m.remove();
+    };
     $('#m-ficar', m).addEventListener('click', fechar);
     $('#m-mapa', m).addEventListener('click', () => {
       fechar();
