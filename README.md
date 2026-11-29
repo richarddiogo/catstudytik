@@ -50,7 +50,7 @@ Quando ela passa de uma fase, o modal de vitória abre com o jacaré dançando e
 
 ## Quando não passa: o gatinho explodindo
 
-Se a rodada termina com algum visitante errado, ou o código nem roda, a figurinha do gatinho explodindo (`assets/festa/gatinho.webp`) aparece por cima da cena com "Ainda não" e quantos visitantes ficaram de fora. Não é um modal: some sozinha em 3 segundos, um clique fecha antes, e nada fica travado. O som é um miado seguido de uma explosão, os dois sintetizados por código (`assets/festa/gatinho.mp3`), porque o som original da figurinha não foi capturado; ele respeita a mesma escolha de som do jacaré, e o botão **Desligar o som** fica ao lado da figurinha. Nas cartas, o gatinho aparece (sem som) ao fechar uma rodada com mais "Errei" que "Sabia".
+Se a rodada termina com algum visitante errado, ou o código nem roda, a figurinha do gatinho explodindo (`assets/festa/gatinho.webp`) aparece por cima da cena com "Ainda não" e quantos visitantes ficaram de fora. Não é um modal: some sozinha em 3 segundos, um clique fecha antes, e nada fica travado. O som é o da própria figurinha (`assets/festa/gatinho.mp3`): o grito do gato e a explosão, cortados pra começar junto com a imagem e gravados mais baixo; ele respeita a mesma escolha de som do jacaré, e o botão **Desligar o som** fica ao lado da figurinha. Nas cartas, o gatinho aparece (sem som) ao fechar uma rodada com mais "Errei" que "Sabia".
 
 ## No celular
 
