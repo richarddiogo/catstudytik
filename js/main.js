@@ -132,10 +132,11 @@
     if (festa.livre || estado.somDesligado) return;
     festa.livre = true;
     new Image().src = FESTA_IMG; // já vai baixando a figurinha
-    const a = audioFesta();
-    const p = a.play();
-    a.pause();
-    if (p && p.catch) p.catch(() => {});
+    [audioFesta(), audioBum()].forEach((a) => {
+      const p = a.play();
+      a.pause();
+      if (p && p.catch) p.catch(() => {});
+    });
   }
   function festaHtml(texto) {
     return (
@@ -187,6 +188,86 @@
   function pararFesta() {
     festa.tocando = false;
     if (festaSom) festaSom.pause(); // áudio não mora na página: se ninguém pausar, ele segue tocando
+    if (bumSom) bumSom.pause();
+  }
+
+  /* ---------- quando não passa: o gatinho explodindo ----------
+     Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
+     figurinha (3 s). Um clique fecha antes. Errar é o normal aqui, então não é um modal. */
+  const PERDEU_IMG = 'assets/festa/gatinho.webp';
+  const PERDEU_SOM = 'assets/festa/gatinho.mp3'; // explosão feita por código: começa em silêncio e estoura junto com a figurinha
+  let gatinho = null; // a figurinha baixada uma vez; cada aparição ganha um endereço novo e recomeça do início
+  let derrotaRelogio = null;
+  let bumSom = null;
+  function audioBum() {
+    if (!bumSom) {
+      bumSom = new Audio();
+      bumSom.preload = 'auto';
+      bumSom.src = PERDEU_SOM;
+      bumSom.volume = 0.7;
+    }
+    return bumSom;
+  }
+  function baixarGatinho() {
+    if (!gatinho)
+      gatinho = fetch(PERDEU_IMG)
+        .then((r) => (r.ok ? r.blob() : null))
+        .catch(() => null);
+    return gatinho;
+  }
+  function esconderDerrota() {
+    clearTimeout(derrotaRelogio);
+    if (bumSom) bumSom.pause();
+    document.querySelectorAll('.derrota').forEach((d) => d.remove());
+  }
+  async function mostrarDerrota(titulo, detalhe) {
+    const sessao = atual;
+    const blob = await baixarGatinho();
+    const palco = $('#palco');
+    if (!palco || atual !== sessao || atual.rodando) return;
+    esconderDerrota();
+    const url = blob ? URL.createObjectURL(blob) : PERDEU_IMG;
+    const d = document.createElement('div');
+    d.className = 'derrota';
+    d.title = 'clique pra fechar';
+    d.innerHTML =
+      '<img src="' + url + '" alt="Gatinho explodindo"><div class="derrota-lado"><div class="derrota-titulo">' + esc(titulo) + '</div><div class="derrota-detalhe">' + esc(detalhe) + '</div>' +
+      '<button class="btn btn-fantasma derrota-som" type="button"></button></div>';
+    palco.appendChild(d);
+    const sair = () => {
+      clearTimeout(derrotaRelogio);
+      d.classList.add('saindo');
+      setTimeout(() => {
+        d.remove();
+        if (blob) URL.revokeObjectURL(url);
+      }, 220);
+    };
+    // o som: mesma escolha do jacaré (ligado ou desligado), com o botão ao lado da figurinha
+    const botao = d.querySelector('.derrota-som');
+    const pintar = () => {
+      botao.innerHTML = (estado.somDesligado ? ICONE_MUDO : ICONE_SOM) + '<span>' + (estado.somDesligado ? 'Som desligado · ligar' : 'Desligar o som') + '</span>';
+      botao.classList.toggle('desligado', !!estado.somDesligado);
+    };
+    botao.addEventListener('click', (e) => {
+      e.stopPropagation(); // não fecha o aviso
+      estado.somDesligado = !estado.somDesligado;
+      salvar();
+      if (estado.somDesligado) audioBum().pause();
+      pintar();
+      clearTimeout(derrotaRelogio);
+      derrotaRelogio = setTimeout(sair, 2500);
+    });
+    pintar();
+    if (!estado.somDesligado) {
+      const a = audioBum();
+      try {
+        a.currentTime = 0;
+      } catch (e) {}
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    d.addEventListener('click', sair);
+    derrotaRelogio = setTimeout(sair, 3300);
   }
 
   // ---------- cartas (flashcards) ----------
@@ -298,8 +379,10 @@
       const p = mesa.placar;
       const frase = !p.errei && !p.quase ? 'Sabia todas. O beco está em boas mãos.' : p.errei > p.sabia ? 'Mais erro que acerto. Normal na primeira volta: as erradas voltam primeiro.' : 'Boa rodada. As que ficaram no quase e no errei voltam primeiro.';
       const semErro = !p.errei && p.sabia > 0;
+      const foiMal = p.errei > p.sabia;
       el.innerHTML =
-        '<div class="caixa mesa-fim">' + (semErro ? festaHtml('RODADA SEM ERRO!') : '') + '<div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
+        '<div class="caixa mesa-fim">' + (semErro ? festaHtml('RODADA SEM ERRO!') : '') +
+        (foiMal ? '<div class="festa"><div class="festa-palco perdeu"><img class="festa-img" src="' + PERDEU_IMG + '" alt="Gatinho explodindo" width="168" height="168"></div><div class="festa-texto perdeu">ESSA EXPLODIU</div></div>' : '') + '<div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
         '<p>' + frase + '</p><div class="mesa-botoes"><button class="btn btn-rodar" id="c-mais">Mais uma rodada</button><button class="btn btn-fantasma" id="c-jogo">Voltar pro jogo</button></div></div>';
       $('#c-mais').addEventListener('click', () => {
         novaRodada(mesa.baralho);
@@ -1126,6 +1209,7 @@
     atual.mostrados = 0;
     atual.cena.limpar();
     limparDepurador();
+    esconderDerrota();
     atualizarBarra();
     trocarAba(atual.aba === 'codigo' ? 'codigo' : 'missao');
   }
@@ -1159,6 +1243,8 @@
     atual.aberto = -1;
     atual.cena.limpar();
     limparDepurador();
+    esconderDerrota();
+    baixarGatinho();
     atual.codigoRodado = codigo;
     atual.carregando = nivel.tipo === 'python' ? 'Acordando o Python… (na primeira vez demora uns segundos, igual cold start)' : nivel.tipo === 'ts' ? 'Preparando o TypeScript…' : null;
     atual.logJs = [];
@@ -1224,6 +1310,11 @@
       if (primeiraFalha < 0) vitoria();
     }
     atual.rodando = false;
+    if (r.erroGeral) mostrarDerrota('NÃO RODOU', 'o código quebrou antes de chegar na porta');
+    else if (r.resultados.some((x) => !x.ok)) {
+      const fora = r.resultados.filter((x) => !x.ok).length;
+      mostrarDerrota('AINDA NÃO', fora === r.resultados.length ? 'nenhum visitante saiu como devia' : fora + ' de ' + r.resultados.length + (fora === 1 ? ' visitante não saiu como devia' : ' visitantes não saíram como deviam'));
+    }
     $('#rodar').disabled = false;
     if (atual.aba === 'visitantes') painelVisitantes();
     pintarDepurador(); // agora que a cena acabou, aparece o botão de rever um gato linha por linha

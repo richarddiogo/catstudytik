@@ -48,6 +48,10 @@ No topo tem dois modos: **Jogo** e **Cartas**. As cartas são 39 perguntas tirad
 
 Quando ela passa de uma fase, o modal de vitória abre com o jacaré dançando e a música da figurinha, debaixo de um "Você acertou!". O mesmo aparece ao fechar uma rodada de cartas sem nenhum "Errei". A figurinha é uma imagem animada (`assets/festa/jacare.webp`) e o som é um áudio à parte (`assets/festa/jacare.mp3`, já gravado mais baixo), que toca uma vez. O botão **Desligar o som** fica embaixo da figurinha e a escolha é lembrada no navegador; com o som ligado, aparece também "ouvir de novo" quando a música acaba.
 
+## Quando não passa: o gatinho explodindo
+
+Se a rodada termina com algum visitante errado, ou o código nem roda, a figurinha do gatinho explodindo (`assets/festa/gatinho.webp`) aparece por cima da cena com "Ainda não" e quantos visitantes ficaram de fora. Não é um modal: some sozinha em 3 segundos, um clique fecha antes, e nada fica travado. O som é uma explosão sintetizada por código (`assets/festa/gatinho.mp3`), porque o som original da figurinha não foi capturado; ele respeita a mesma escolha de som do jacaré, e o botão **Desligar o som** fica ao lado da figurinha. Nas cartas, o gatinho aparece (sem som) ao fechar uma rodada com mais "Errei" que "Sabia".
+
 ## No celular
 
 Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: entrou, rodando, saiu. As cartas também viram uma tela só: os quatro baralhos numa linha, a carta ocupando o meio e os botões presos embaixo.
