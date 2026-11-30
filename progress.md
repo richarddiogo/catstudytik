@@ -7,3 +7,5 @@ Verificado no navegador em perfil novo: todos os 20 códigos iniciais e soluçõ
 A assinatura do handler mostra os argumentos do visitante antes, durante e depois do teste. A trilha principal passa do Gateway a quatro exercícios de Angular. O primeiro e o último usam um template compilado e um botão de verdade, tanto na prévia quanto nos testes. A revisão de RxJS continua acessível com o progresso anterior.
 
 Testadas as 17 fases e 33 cartas da trilha principal, o clique que dispara o POST, o GET que muda o texto da tela e a troca entre o event e o context de Choli e Mona, com a execução automática. A revisão continua executando suas cinco fases e 14 cartas.
+
+Félix visita a primeira fase depois de Choli e Mona com o pedido GET /lembranca. O rastro acompanha a cauda nos dois sentidos e se apaga na parada. O teste do percurso confere o evento e a resposta dessa visita.

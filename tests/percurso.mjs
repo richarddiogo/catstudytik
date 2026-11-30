@@ -57,7 +57,7 @@ async function testarPercurso(celular) {
     }
     await page.locator('.no').first().click();
     await page.locator('[data-aba="visitantes"]').click();
-    assert.deepEqual(await page.locator('.vis-nome').allTextContents(), ['Choli', 'Mona', 'Fuligem', 'Ferrugem', 'Surpresa']);
+    assert.deepEqual(await page.locator('.vis-nome').allTextContents(), ['Choli', 'Mona', 'Félix', 'Fuligem', 'Ferrugem', 'Surpresa']);
     await abaCodigo(page, celular);
     const balao = page.locator('.args-balao');
     await balao.locator('[data-arg="event"]').click();
@@ -117,6 +117,11 @@ async function testarPercurso(celular) {
         await foto(page, nome + '-event');
         await balao.locator('summary').click();
         assert.equal(JSON.parse(await balao.locator('pre').innerText()).rawPath, '/pedido');
+        await page.locator('[data-aba="visitantes"]').click();
+        await page.locator('.vis-linha').filter({ hasText: 'Félix' }).click();
+        await abaCodigo(page, celular);
+        assert.match(await page.locator('#dep-saiu').innerText(), /HTTP 200[\s\S]*miau/);
+        assert.equal(JSON.parse(await balao.locator('pre').innerText()).rawPath, '/lembranca');
         // Sai, recarrega e avança pelo mapa como alguém que voltou no dia seguinte.
         await page.click('#voltar');
         await page.reload();

@@ -10,6 +10,7 @@
 
   const PELOS = {
     choli: { B: '#ffcc58', K: '#83401e', E: '#32201a', P: '#ac5868', W: '#fff1b0' },
+    felix: { B: '#abb5cf', H: '#fff9ef', I: '#edc6d2', K: '#53536d', E: '#373745', P: '#c88798', W: '#e5eafa' },
     mona: { B: '#201b2c', K: '#080810', E: '#8cf191', P: '#965775', W: '#4c405e' },
     preto: { B: '#1c1c26', K: '#050508', E: '#f0d94a', P: '#b0667a', W: '#3c3c4a' },
     laranja: { B: '#d8812a', K: '#74390f', E: '#20301a', P: '#f2a0a0', W: '#f3dcb8' },
@@ -21,13 +22,13 @@
   const SPRITES = {
     anda1: [
       '...............K...K.',
-      '..............KBK.KBK',
-      '..............KBBKBBK',
-      '.K............KBBBBBK',
-      'KBK...........KBEBEBK',
-      'KBK...........KBBBPBK',
-      '.KBK.KKKKKKKKKKBBBBK.',
-      '.KBBKBBBBBBBBBBBBBK..',
+      '..............KIK.KIK',
+      '..............KHHKHHK',
+      '.K............KHHHHHK',
+      'KBK...........KHEHEHK',
+      'KBK...........KHHHPHK',
+      '.KBK.KKKKKKKKKKHHHHK.',
+      '.KBBKBBBBBBBBBBBHHK..',
       '..KBBBBBBBBBBBBBBBK..',
       '..KBBBBBBBBBBBBBBK...',
       '..KBBBBBBBBBBBBBBK...',
@@ -38,13 +39,13 @@
     ],
     anda2: [
       '...............K...K.',
-      '..............KBK.KBK',
-      '..............KBBKBBK',
-      '..............KBBBBBK',
-      '.KK...........KBEBEBK',
-      'KBBK..........KBBBPBK',
-      '.KBK.KKKKKKKKKKBBBBK.',
-      '.KBBKBBBBBBBBBBBBBK..',
+      '..............KIK.KIK',
+      '..............KHHKHHK',
+      '..............KHHHHHK',
+      '.KK...........KHEHEHK',
+      'KBBK..........KHHHPHK',
+      '.KBK.KKKKKKKKKKHHHHK.',
+      '.KBBKBBBBBBBBBBBHHK..',
       '..KBBBBBBBBBBBBBBBK..',
       '..KBBBBBBBBBBBBBBK...',
       '..KBBBBBBBBBBBBBBK...',
@@ -110,7 +111,9 @@
     const chave = nome + ':' + pelo;
     if (cache[chave]) return cache[chave];
     const linhas = SPRITES[nome];
-    const cores = PELOS[pelo] || PELOS.cinza;
+    const paleta = PELOS[pelo] || PELOS.cinza;
+    // H e I permitem colorir a cabeça e o interior das orelhas separadamente.
+    const cores = { H: paleta.B, I: paleta.B, ...paleta };
     const c = document.createElement('canvas');
     c.width = Math.max.apply(null, linhas.map((l) => l.length));
     c.height = linhas.length;
@@ -311,6 +314,28 @@
     this.balaoPorta.classList.add('oculto');
   };
 
+  // Luz que escapa da ponta da cauda e se apaga quando Félix para na porta.
+  // As coordenadas são locais ao gato: o rastro também vira quando ele volta.
+  function desenharRastroFelix(x, g, t) {
+    if (g.andando) g.ultimoPasso = t;
+    if (g.ultimoPasso == null) return;
+    const intensidade = Math.max(0, 1 - (t - g.ultimoPasso) / 420);
+    if (!intensidade) return;
+    const sobe = Math.floor(t / 180) % 2;
+    x.save();
+    x.globalAlpha *= intensidade;
+    x.fillStyle = 'rgba(216,223,250,0.63)';
+    x.fillRect(-4, 6, 4, 1);
+    x.fillRect(-6, 5, 3, 1);
+    x.fillStyle = 'rgba(200,197,236,0.48)';
+    x.fillRect(-10, 4 + sobe, 3, 1);
+    x.fillRect(-13, 3 + sobe, 2, 1);
+    x.fillStyle = 'rgba(205,203,241,0.32)';
+    x.fillRect(-16, 2, 1, 1);
+    x.fillRect(-12, 8 - sobe, 1, 1);
+    x.restore();
+  }
+
   Cena.prototype.desenhar = function (t) {
     const x = this.x;
     x.drawImage(this.fundo, 0, 0);
@@ -344,24 +369,25 @@
       const quadro = g.andando && Math.floor(t / 110) % 2 ? 'anda2' : 'anda1';
       const img = sprite(quadro, g.pelo);
       const gx = Math.round(g.x + (g.treme ? Math.sin(t / 22) * 1.4 : 0));
+      const gy = g.y;
       x.save();
+      x.translate(g.viradoEsq ? gx + img.width : gx, gy);
+      if (g.viradoEsq) x.scale(-1, 1);
       x.globalAlpha = g.alfa;
-      if (g.viradoEsq) {
-        x.translate(gx + img.width, CHAO - img.height);
-        x.scale(-1, 1);
-        x.drawImage(img, 0, 0);
-      } else {
-        x.drawImage(img, gx, CHAO - img.height);
+      if (g.pelo === 'felix') {
+        desenharRastroFelix(x, g, t);
+        x.globalAlpha *= 0.93;
       }
+      x.drawImage(img, 0, 0);
       x.restore();
       this.balaoPedido.style.left = Math.max(2, Math.min(60, ((g.x + 10) / L) * 100)) + '%';
       if (this.raioX) {
         const r = this.rastro.style;
         r.left = (gx / L) * 100 + '%';
-        r.top = ((CHAO - img.height) / A) * 100 + '%';
+        r.top = (gy / A) * 100 + '%';
         r.width = (img.width / L) * 100 + '%';
         r.height = (img.height / A) * 100 + '%';
-        this.rastro.dataset.js = 'ctx.drawImage(gato, ' + gx + ', ' + (CHAO - img.height) + ')';
+        this.rastro.dataset.js = 'ctx.drawImage(gato, ' + gx + ', ' + gy + ')';
       }
     }
     this.rastro.classList.toggle('oculto', !(g && this.raioX));
@@ -418,12 +444,13 @@
     for (let i = 0; i < visitantes.length && vivo(); i++) {
       const vis = visitantes[i];
       const res = resultados[i];
-      const g = (this.gato = { x: -24, pelo: vis.pelo, alfa: 1, andando: true, viradoEsq: false, treme: false });
+      const y = CHAO - sprite('anda1', vis.pelo).height - (vis.pelo === 'felix' ? 2 : 0);
+      const g = (this.gato = { x: -24, y, pelo: vis.pelo, alfa: 1, andando: true, viradoEsq: false, treme: false });
       this.lampada = 'apagada';
       this.balaoPorta.classList.add('oculto');
       this.balaoPedido.classList.add('oculto');
-      this.diz('gato = { pelo: "' + vis.pelo + '", x: -24 }', 'visitante ' + (i + 1) + ' nasce fora da tela');
-      this.diz('ctx.drawImage(gato, gato.x, 85)', 'repetido a cada quadro, com x crescendo: é isso que faz ele andar');
+      this.diz('gato = { pelo: "' + vis.pelo + '", x: -24, y: ' + y + ' }', 'visitante ' + (i + 1) + ' nasce fora da tela');
+      this.diz('ctx.drawImage(gato, gato.x, gato.y)', 'repetido a cada quadro, com x crescendo: é isso que faz ele andar');
       await this.animar(520 * v, (p) => (g.x = -24 + (PARADA_X + 24) * p), rodada);
       if (!vivo()) return;
       g.andando = false;

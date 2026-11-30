@@ -77,6 +77,7 @@
         visitantes: [
           { nome: 'Choli', pelo: 'choli', pedido: 'GET /cardapio', event: ev('GET', '/cardapio'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Mona', pelo: 'mona', pedido: 'GET /pedido', event: ev('GET', '/pedido'), espera: { status: 200, texto: 'miau' } },
+          { nome: 'Félix', pelo: 'felix', pedido: 'GET /lembranca', event: ev('GET', '/lembranca'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Fuligem', pelo: 'preto', pedido: 'GET /', event: ev('GET', '/'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Ferrugem', pelo: 'laranja', pedido: 'GET /oi', event: ev('GET', '/oi'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Neblina', pelo: 'cinza', pedido: 'POST /qualquer', event: ev('POST', '/qualquer'), espera: { status: 200, texto: 'miau' }, oculto: true },
