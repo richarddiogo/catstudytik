@@ -27,7 +27,7 @@
         tipo: 'gateway',
         lambdas: ['listar-gatos', 'criar-gato'],
         sabe: 'No Glue Workflow, o trigger decide qual job roda quando chega cada evento.',
-        aqui: 'No API Gateway, a <b>rota</b> decide qual Lambda roda quando chega cada requisição. A chave da rota é <code>MÉTODO caminho</code>, tipo <code>"GET /gatos"</code>. Mesmo caminho com método diferente é outra rota.',
+        aqui: 'Pense no Gateway como o garçom. Ele lê o pedido e leva à cozinha certa. A <b>rota</b> escolhe o destino: aqui é uma Lambda. No turno do Vigia será uma API Python no ECS. A chave da rota é <code>MÉTODO caminho</code>, tipo <code>"GET /gatos"</code>. Mesmo caminho com método diferente é outra rota.',
         missao: 'Lambdas disponíveis: <code>listar-gatos</code> e <code>criar-gato</code>. Mande cada pedido pra Lambda certa. Pedido sem rota tem que levar <code>404</code>.',
         cola: 'Cada rota é uma linha <code>"MÉTODO /caminho": "nome-da-lambda"</code>. Entre uma linha e outra vai vírgula. Depois da última, não.',
         inicial: txt({ rotas: { 'GET /gatos': 'criar-gato' } }),

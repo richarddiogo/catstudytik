@@ -62,8 +62,8 @@
         titulo: 'Acorda, Dorminhoco',
         tipo: 'python',
         sabe: 'Na Lambda que você ligou no S3, a função era <code>handler(event, context)</code> e o evento dizia qual objeto tinha mudado. Ninguém esperava o retorno.',
-        aqui: 'A assinatura é a mesma. Só que agora quem chama é uma requisição HTTP, e tem um gato parado na porta esperando. A resposta é um dict com <code>statusCode</code> (número) e <code>body</code> (texto).',
-        missao: 'Todo gato que bater na porta recebe status <code>200</code> e o corpo <code>miau</code>.',
+        aqui: 'Choli toca na tela e o frontend envia um pedido HTTP. O API Gateway faz o papel do garçom: leva o pedido ao Python e entrega a resposta à mesa. Nesta fase o Python roda numa Lambda. A resposta é um dict com <code>statusCode</code> (número) e <code>body</code> (texto).',
+        missao: 'Na última linha, troque <code>0</code> por <code>200</code> e <code>"?"</code> por <code>"miau"</code>. Depois aperte <b>Rodar</b>.',
         cola: 'Um dict em Python: <code>{"chave": valor}</code>. Número vai sem aspas: <code>200</code>. Texto vai <b>sempre</b> entre aspas: <code>"miau"</code>. Sem aspas o Python procura uma variável com esse nome e quebra.',
         inicial: py`def handler(event, context):
     # Troque o 0 por 200.
@@ -75,6 +75,8 @@
 `,
         dicas: ['Só os valores mudam: <code>0</code> vira <code>200</code> e <code>"?"</code> vira <code>"miau"</code>.', '<code>return {"statusCode": 200, "body": "miau"}</code>'],
         visitantes: [
+          { nome: 'Choli', pelo: 'choli', pedido: 'GET /cardapio', event: ev('GET', '/cardapio'), espera: { status: 200, texto: 'miau' } },
+          { nome: 'Mona', pelo: 'mona', pedido: 'GET /pedido', event: ev('GET', '/pedido'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Fuligem', pelo: 'preto', pedido: 'GET /', event: ev('GET', '/'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Ferrugem', pelo: 'laranja', pedido: 'GET /oi', event: ev('GET', '/oi'), espera: { status: 200, texto: 'miau' } },
           { nome: 'Neblina', pelo: 'cinza', pedido: 'POST /qualquer', event: ev('POST', '/qualquer'), espera: { status: 200, texto: 'miau' }, oculto: true },

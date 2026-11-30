@@ -1,20 +1,21 @@
 # Beco 404
 
-Jogo de navegador pra quem já trabalha com dados (SQL, Python, Glue, S3) e quer aprender a parte de aplicação: Lambda em Python, API Gateway e a base do Angular (TypeScript e RxJS).
+Jogo de navegador pra quem já trabalha com dados (SQL, Python, Glue, S3) e quer aprender a parte de aplicação: Lambda em Python, API Gateway, Angular e uma API Python no ECS que publica e consulta documentos.
 
 Você é a plantonista nova de um beco onde cada gato que chega na porta é uma requisição. Você escreve o código, aperta **Rodar** e vê quem entra e quem fica do lado de fora. O código é de verdade e roda no próprio navegador.
 
 ## Como jogar
 
-Precisa de internet (o Python, o TypeScript e o editor vêm de CDN). Na raiz do repo:
+[Jogar no GitHub Pages](https://richarddiogo.github.io/catstudytik/). Para rodar localmente, use Node 24, Python 3 e curl. Na primeira instalação, o npm prepara os motores, as fontes, o editor e as cartas.
 
 ```sh
-python3 -m http.server 8795
+npm ci
+python3 -m http.server 8803 --bind 127.0.0.1
 ```
 
-Abra <http://localhost:8795>. Também funciona publicado no GitHub Pages, porque é só HTML, CSS e JavaScript, sem build.
+Abra <http://127.0.0.1:8803/>. Depois do preparo, o jogo carrega tudo do mesmo servidor. O GitHub Pages serve esses mesmos arquivos.
 
-O progresso fica no `localStorage` do navegador.
+O progresso e o rascunho ficam no `localStorage` do navegador. O botão **Continuar** abre a próxima fase pendente no mesmo aparelho.
 
 ## Os turnos
 
@@ -23,8 +24,10 @@ O progresso fica no `localStorage` do navegador.
 | 1. O Dorminhoco | AWS Lambda em Python | `handler(event, context)` de verdade, no formato de evento 2.0 do HTTP API, rodando com Pyodide | 7 |
 | 2. O Porteiro | API Gateway | Tabela de rotas, CORS e authorizer em JSON, passada por um simulador | 4 |
 | 3. O Desconfiado | TypeScript e RxJS | Funções e Observables de verdade, com o RxJS oficial | 5 |
-| 4. A Vitrine | Angular (componentes, HttpClient) | em obra | |
-| 5. O Vigia | ECS Fargate | em obra | |
+| 4. A Vitrine | Angular e HttpClient | A chamada que envia o documento e o GET que acompanha o ID da pergunta | 2 |
+| 5. O Vigia | FastAPI no ECS, KB e LLM | Funções Python que ativam uma versão no SQLite e respondem com trechos da base publicada | 2 |
+
+Na Vitrine, o HttpClient do Angular e o RxJS executam o código do editor com um transporte local. No Vigia, esse cliente envia os pedidos ao simulador do Gateway e das rotas FastAPI. Python e SQLite executam no navegador. A KB e o LLM são simulados com documentos conhecidos para a aluna conferir cada fonte. O cenário cobre aprovação, publicação pendente, consulta por ID e pergunta sem evidência. Cada visitante começa com uma base isolada.
 
 O código inicial de cada fase já vem quase pronto, com os pontos a mexer marcados como `TODO`. Cada fase tem cinco partes:
 
@@ -36,13 +39,17 @@ O código inicial de cada fase já vem quase pronto, com os pontos a mexer marca
 
 Quando o código quebra, a linha errada fica vermelha no editor com um recado em português logo abaixo, já dizendo o conserto e, quando dá, mostrando a linha corrigida (faltou aspas, faltou vírgula, nome digitado errado, recuo). O recado some quando ela mexe no código. A mensagem original da máquina aparece em letra pequena no painel, pra ela ir se acostumando a ler.
 
-Nas fases de Python tem um **depurador** embaixo do editor. Enquanto o gato espera na porta, a linha que está rodando acende no editor, uma de cada vez, e o painel mostra três coisas: o que **entrou** (o `event` inteiro em JSON, com um comentário em cada chave e destaque nas que o código lê, mais o `context`), o que está **rodando** (a linha e as variáveis com o valor daquele momento) e o que **saiu** (o `return` do handler e o que o gateway entrega pro gato). No primeiro gato ele mostra também o cold start: o arquivo sendo lido de cima a baixo antes do handler ser chamado. Marcando "parar em cada linha" a cena só anda no clique. Depois da cena, clicar num visitante mostra a execução dele, com um botão pra rever linha por linha.
+Nas fases de Python tem um **depurador** embaixo do editor. Enquanto o gato espera na porta, a linha que está rodando acende no editor, uma de cada vez, e o painel mostra três coisas: a **Entrada do Gateway** (o `event` com o pedido e o `context` da Lambda), o **Backend Python** (a linha em execução e os valores das variáveis) e a **Resposta do Gateway** (status e corpo HTTP enviados ao gato, seguidos do retorno original do Python). No primeiro gato ele mostra também o cold start: o arquivo sendo lido de cima a baixo antes do handler ser chamado. Marcando "parar em cada linha" a cena só anda no clique. Depois da cena, clicar num visitante mostra a execução dele, com um botão pra rever linha por linha.
 
 A velocidade dos gatos na cena é escolhida ao lado do botão Rodar: lenta, normal ou rápida.
 
 ## Cartas (flashcards)
 
-No topo tem dois modos: **Jogo** e **Cartas**. As cartas são 39 perguntas tiradas das fases (14 de Lambda, 11 de API Gateway, 14 de TypeScript e RxJS). Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
+No topo tem dois modos: **Jogo** e **Cartas**. São 47 perguntas das fases (14 de Lambda, 11 de Gateway, 14 de TypeScript/RxJS, 4 de Angular e 4 de ECS e IA). Os dois últimos conjuntos vêm de `cards/angular.md` e `cards/ecs.md`. `python3 scripts/cartas_aplicacao.py` valida os Markdown e gera o JSON e sua versão para o navegador em `vendor/`. Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
+
+## Quando o Python não carrega
+
+O Python (Pyodide) e o TypeScript são carregados do próprio site na primeira vez, e são arquivos grandes: no celular pode levar quase um minuto. Enquanto isso, a própria cena mostra "Acordando o Python…" (antes o recado ficava no painel, que no celular some atrás da aba Código, e parecia que os gatos tinham sumido). Se o download falhar, ou passar de 90 segundos, a cena avisa que não é erro no código e mostra um botão **Tentar de novo**; essa tentativa não conta para as estrelas e o gatinho explodindo não aparece.
 
 ## Parabéns com o jacaré
 
@@ -54,9 +61,17 @@ Se a rodada termina com algum visitante errado, ou o código nem roda, a figurin
 
 ## No celular
 
-Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: entrou, rodando, saiu. As cartas também viram uma tela só: os quatro baralhos numa linha, a carta ocupando o meio e os botões presos embaixo.
+Em tela estreita a fase vira uma tela só, sem rolar a página: a cena fica em cima e as abas escolhem o que aparece embaixo (Missão, Código, Visitantes, Por dentro). O editor é a aba **Código**, com o botão Rodar largo. O depurador vira um carrossel de três cartões que acompanha a execução: Entrada do Gateway, Backend Python e Resposta do Gateway. As cartas também viram uma tela só: os filtros de baralho em duas linhas, a carta ocupando o meio e os botões presos embaixo.
 
-Estrelas: 3 com no máximo 1 dica e 5 tentativas, 2 se pediu a segunda dica ou passou de 5 tentativas, 1 se viu a solução. **Reiniciar** zera a fase pra tentar as 3 de novo.
+A primeira dica aparece acima do código após 2 erros. Após 3, aparece a segunda, quando a fase tiver duas. Após 4, fica disponível **Ver solução**. Quem quiser ajuda antes pode usar **Dica**. Falhas no carregamento do motor não contam como erros.
+
+As dicas automáticas são gratuitas. Pedir duas dicas ou passar de cinco tentativas reduz a pontuação. Ver a solução vale uma estrela. **Reiniciar** zera as tentativas e as dicas e preserva o recorde.
+
+## Como testar antes de publicar
+
+Com o servidor local aberto, rode `npx playwright install chromium` e `npm test`. Para usar o Chrome já instalado, rode `BECO_CHROME_CHANNEL=chrome npm test`. A variável `BECO_URL` permite testar a distribuição ou o endereço público.
+
+O teste começa com um perfil vazio, roda todos os códigos iniciais e soluções e conclui as fases pelo editor em duas larguras de tela. Confere retomada depois de recarregar, dicas após erros, recuperação de download, estrelas, cartas e as fontes da conversa final. O GitHub Actions roda esse mesmo teste nos arquivos de distribuição antes de cada publicação.
 
 ## Pra quem ensina
 

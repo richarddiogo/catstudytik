@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const url = process.env.BECO_URL || 'http://127.0.0.1:8803/';
+const capturas = process.env.BECO_CAPTURAS;
+const browser = await chromium.launch({ channel: process.env.BECO_CHROME_CHANNEL || undefined });
+
+async function foto(page, nome) {
+  if (!capturas) return;
+  await mkdir(capturas, { recursive: true });
+  await page.screenshot({ path: capturas + '/' + nome + '.png' });
+}
+
+async function editar(page, codigo) {
+  await page.locator('#editor .CodeMirror').click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText(codigo);
+}
+
+async function abaCodigo(page, celular) {
+  if (celular) await page.locator('[data-aba="codigo"]').click();
+}
+
+async function testarPercurso(celular) {
+  const nome = celular ? 'celular' : 'desktop';
+  const contexto = await browser.newContext({ viewport: celular ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: celular });
+  const page = await contexto.newPage();
+  const erros = [];
+  page.on('pageerror', e => erros.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
+  page.on('response', r => { if (r.status() >= 400) erros.push(r.status() + ' ' + r.url()); });
+  await contexto.route('**/*', route => {
+    const alvo = new URL(route.request().url());
+    if (/^https?:$/.test(alvo.protocol) && alvo.origin !== new URL(url).origin) {
+      erros.push('Dependência externa: ' + alvo.href);
+      return route.abort();
+    }
+    return route.continue();
+  });
+  try {
+    await page.goto(url);
+    await page.locator('.no').first().waitFor();
+    const fases = await page.evaluate(() => BECO.mundos.flatMap(m => m.niveis.map(n => ({
+      id: n.id, solucao: n.solucao, visitantes: n.visitantes.length,
+    }))));
+    assert.deepEqual(fases.slice(-4).map(n => n.id), ['angular-1', 'angular-2', 'ecs-1', 'ecs-2']);
+    assert.equal(await page.locator('.no:not(:disabled)').count(), 1);
+    if (!celular) {
+      const testes = await page.evaluate(() => BECO.testarTudo());
+      assert.equal(testes.length, fases.length);
+      assert.deepEqual(testes.filter(t => !t.solucaoPassa || !t.inicialFalha || t.problema), []);
+      const cartas = await page.evaluate(() => BECO.cartas);
+      assert.ok(cartas.some(c => c.b === 'angular') && cartas.some(c => c.b === 'ecs'));
+      console.log(fases.length + ' códigos iniciais e soluções conferidos. ' + cartas.length + ' cartas válidas.');
+    }
+    await page.locator('.no').first().click();
+    await page.locator('[data-aba="visitantes"]').click();
+    assert.deepEqual(await page.locator('.vis-nome').allTextContents(), ['Choli', 'Mona', 'Fuligem', 'Ferrugem', 'Surpresa']);
+    await abaCodigo(page, celular);
+    await page.selectOption('#velocidade', 'rapido');
+    for (const [i, fase] of fases.entries()) {
+      assert.equal(await page.evaluate(() => JSON.parse(render_game_to_text()).fase), fase.id);
+      await abaCodigo(page, celular);
+      await editar(page, fase.solucao);
+      await page.click('#rodar');
+      await page.locator('.modal .caixa-relatorio').waitFor({ timeout: 120000 });
+      assert.equal(await page.locator('#placar').textContent(), fase.visitantes + '/' + fase.visitantes, nome + ' ' + fase.id);
+      if (i === 0) {
+        await page.click('#m-ficar');
+        await page.locator('[data-aba="visitantes"]').click();
+        await page.locator('.vis-linha').first().click();
+        await abaCodigo(page, celular);
+        assert.match(await page.locator('#depurador').innerText(), /HTTP 200/);
+        // Sai, recarrega e avança pelo mapa como alguém que voltou no dia seguinte.
+        await page.click('#voltar');
+        await page.reload();
+        assert.equal(await page.locator('.no.feito').count(), 1);
+        await page.click('#continuar');
+      } else if (i < fases.length - 1) {
+        await page.click('#m-prox');
+      } else {
+        await page.click('#m-ficar');
+        await page.locator('[data-aba="visitantes"]').click();
+        for (const [gato, texto, fonte] of [[0,'22h','manual v2'],[1,'20h','manual v1'],[2,'Sem fonte publicada.',''],[3,'sardinha','cardapio v3']]) {
+          await page.locator('.vis-linha').nth(gato).click();
+          const detalhe = await page.locator('.vis-detalhe').innerText();
+          const recebido = await page.locator('.vis-detalhe .vis-espera').last().innerText();
+          assert.ok(recebido.includes('Recebeu') && recebido.includes(texto) && recebido.includes(fonte));
+          assert.ok(await page.locator('.visitante.aberto').evaluate(el => el.scrollHeight <= el.clientHeight + 1), 'O cartão precisa permitir ler o percurso inteiro.');
+          assert.match(detalhe, /POST \/docs\/arquivos[\s\S]*POST \/agente\/perguntas[\s\S]*HTTP 202[\s\S]*GET \/agente\/perguntas\/1[\s\S]*SQLite[\s\S]*KB externa[\s\S]*GET \/agente\/perguntas\/1[\s\S]*HTTP 200/);
+          if (gato === 0) await foto(page, nome + '-fonte');
+        }
+        await page.click('#voltar');
+      }
+      console.log(nome + ' ✓ ' + fase.id);
+    }
+    await page.reload();
+    assert.equal(await page.locator('.no.feito').count(), fases.length);
+    await page.click('[data-modo="cartas"]');
+    await page.click('[data-b="ecs"]');
+    let lidas = 0;
+    while (await page.locator('#c-virar').count()) {
+      await page.click('#c-virar');
+      await page.click(lidas === 0 ? '[data-n="errei"]' : '[data-n="sabia"]');
+      lidas++;
+      assert.ok(lidas <= 5);
+    }
+    assert.equal(lidas, 5);
+    await page.click('#c-jogo');
+    assert.equal(await page.locator('.no.feito').count(), fases.length);
+    assert.deepEqual(erros, []);
+  } finally {
+    await contexto.close();
+  }
+}
+
+async function testarRecuperacao() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    let bloqueado = true;
+    await page.route('**/vendor/pyodide/pyodide.js', route => bloqueado ? route.abort() : route.continue());
+    await page.goto(url);
+    await page.locator('.no').first().click();
+    await abaCodigo(page, true);
+    await page.selectOption('#velocidade', 'rapido');
+    await page.click('#rodar');
+    await page.locator('.aviso-botao').waitFor();
+    assert.equal(await page.evaluate(() => JSON.parse(render_game_to_text()).tentativas), 0);
+    bloqueado = false;
+    await page.click('.aviso-botao');
+    await page.waitForFunction(() => JSON.parse(render_game_to_text()).falhas === 1, null, { timeout: 60000 });
+    await abaCodigo(page, true);
+    await editar(page, 'def handler(event, context)\n    return 1');
+    for (let n = 2; n <= 4; n++) {
+      await abaCodigo(page, true);
+      await page.click('#rodar');
+      await page.waitForFunction(n => JSON.parse(render_game_to_text()).falhas === n, n);
+      assert.match(await page.locator('#dica-editor').innerText(), new RegExp('Dica ' + Math.min(2, n - 1)));
+    }
+    await foto(page, 'celular-dica');
+    page.once('dialog', d => d.accept());
+    await abaCodigo(page, true);
+    await page.click('#solucao');
+    await page.click('#rodar');
+    await page.locator('.modal').waitFor({ timeout: 60000 });
+    assert.equal(await page.locator('.modal-estrelas .cheia').count(), 1);
+    await page.click('#m-ficar');
+    await abaCodigo(page, true);
+    page.once('dialog', d => d.accept());
+    await page.click('#reiniciar');
+    assert.equal(await page.evaluate(() => JSON.parse(render_game_to_text()).falhas), 0);
+    await editar(page, '# rascunho para amanhã');
+    await page.reload();
+    await page.locator('.no.feito').first().click();
+    await abaCodigo(page, true);
+    assert.equal(await page.locator('#editor .CodeMirror').evaluate(el => el.CodeMirror.getValue()), '# rascunho para amanhã');
+    console.log('Recuperação do download, dicas, solução, reinício e rascunho conferidos.');
+  } finally {
+    await page.close();
+  }
+}
+
+async function testarDepurador() {
+  const page = await browser.newPage();
+  const excecoes = [];
+  page.on('pageerror', e => excecoes.push(e.message));
+  try {
+    await page.goto(url);
+    await page.locator('.no').first().click();
+    await page.click('[data-aba="dentro"]');
+    await page.locator('#console').fill('placa.textContent = "Mona"');
+    await page.locator('#console').press('Enter');
+    assert.equal(await page.locator('#sobre .placa').textContent(), 'Mona');
+    await page.click('[data-aba="missao"]');
+    await page.selectOption('#velocidade', 'rapido');
+    await page.check('#dep-parar');
+    await page.click('#rodar');
+    await page.locator('#dep-prox:enabled').waitFor({ timeout: 60000 });
+    await page.click('#dep-prox');
+    await page.uncheck('#dep-parar');
+    await page.waitForFunction(() => JSON.parse(render_game_to_text()).falhas === 1);
+    await page.click('[data-aba="visitantes"]');
+    await page.locator('.vis-linha').nth(1).click();
+    assert.match(await page.locator('#depurador').innerText(), /Mona/);
+    await page.click('#ir-cartas');
+    await page.click('#c-virar');
+    await page.click('[data-n="sabia"]');
+    await page.click('[data-modo="jogo"]');
+    assert.equal(await page.locator('.no:not(:disabled)').count(), 1);
+    assert.deepEqual(excecoes, []);
+    console.log('Console do beco, depurador passo a passo, troca de gato e revisão conferidos.');
+  } finally {
+    await page.close();
+  }
+}
+
+try {
+  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarRecuperacao(), testarDepurador()]);
+  for (const r of resultados) if (r.status === 'rejected') console.error(r.reason);
+  assert.ok(resultados.every(r => r.status === 'fulfilled'), 'Algum percurso falhou.');
+} finally {
+  await browser.close();
+}

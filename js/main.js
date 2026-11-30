@@ -2,13 +2,11 @@
 (function () {
   const B = window.BECO;
   const CHAVE = 'beco404:v1';
+  const ERROS_PARA_DICAS = [2, 3];
+  const ERROS_PARA_SOLUCAO = 4;
   const LIVRE = /[?&]livre\b/.test(location.search);
   const $ = (s, raiz) => (raiz || document).querySelector(s);
 
-  const EM_OBRA = [
-    { nome: 'A Vitrine', assunto: 'Angular: componentes, templates e HttpClient', retrato: 'assets/analista.webp', fala: 'A tela que consome a API dos turnos 1 e 2.' },
-    { nome: 'O Vigia', assunto: 'ECS Fargate: a mesma API em container', retrato: 'assets/vigia.webp', fala: 'Nunca dorme. Por isso não tem cold start, e por isso cobra a noite inteira.' },
-  ];
   const PATENTES = [
     [0, 'Recém-chegada'],
     [8, 'Plantonista'],
@@ -29,8 +27,11 @@
     } catch (e) {}
   }
   function dados(id) {
-    if (!estado.niveis[id]) estado.niveis[id] = { estrelas: 0, tentativas: 0, dicas: 0, solucaoVista: false };
-    return estado.niveis[id];
+    if (!estado.niveis[id]) estado.niveis[id] = { estrelas: 0, tentativas: 0, falhas: 0, dicas: 0, dicasPedidas: 0, solucaoVista: false };
+    const d = estado.niveis[id];
+    d.falhas ??= d.estrelas ? 0 : d.tentativas;
+    d.dicasPedidas ??= d.dicas;
+    return d;
   }
   function feito(nivel) {
     return dados(nivel.id).estrelas > 0;
@@ -191,6 +192,28 @@
     if (bumSom) bumSom.pause();
   }
 
+  /* ---------- aviso por cima da cena: "baixando o Python" e "não deu pra baixar" ----------
+     Fica na própria cena, e não no painel, porque no celular o painel some atrás da aba Código
+     e a pessoa ficava olhando um beco vazio sem saber por quê. */
+  function esconderAviso() {
+    document.querySelectorAll('.palco-aviso').forEach((a) => a.remove());
+  }
+  function mostrarAviso(o) {
+    const palco = $('#palco');
+    if (!palco) return;
+    esconderAviso();
+    const a = document.createElement('div');
+    a.className = 'palco-aviso' + (o.falha ? ' falha' : '');
+    a.innerHTML =
+      (o.falha ? '' : '<div class="aviso-pontos"><i></i><i></i><i></i></div>') +
+      '<div class="aviso-titulo">' + esc(o.titulo) + '</div><div class="aviso-texto">' + esc(o.texto) + '</div>' +
+      (o.botao ? '<button class="btn btn-rodar aviso-botao" type="button">' + esc(o.botao) + '</button>' : '');
+    palco.appendChild(a);
+    const b = $('.aviso-botao', a);
+    if (b) b.addEventListener('click', rodar);
+  }
+  const NOME_MOTOR = { python: 'o Python', ts: 'o TypeScript', angular: 'o Angular', ecs: 'o laboratório Python' };
+
   /* ---------- quando não passa: o gatinho explodindo ----------
      Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
      figurinha (3 s). Um clique fecha antes. Errar é o normal aqui, então não é um modal. */
@@ -325,7 +348,7 @@
   }
 
   function pintarBaralhos() {
-    const CURTOS = { lambda: 'Lambda', gateway: 'Gateway', rxjs: 'TS e RxJS' }; // nome que cabe no celular
+    const CURTOS = { lambda: 'Lambda', gateway: 'Gateway', rxjs: 'TS e RxJS', angular: 'Angular', ecs: 'ECS e IA' }; // nome que cabe no celular
     const baralhos = [{ id: 'tudo', nome: 'Tudo', curto: 'Tudo' }].concat(B.mundos.map((m) => ({ id: m.id, nome: m.assunto.split(/[:,]/)[0], curto: CURTOS[m.id] || m.nome })));
     const h = baralhos
       .map((b) => {
@@ -448,6 +471,8 @@
   function mostrarMapa() {
     if (atual) sairDaFase();
     pararFesta();
+    const comProgresso = Object.values(estado.niveis).some(d => d.estrelas || d.tentativas || d.codigo);
+    let continuar;
     const mundos = B.mundos
       .map((m, mi) => {
         const aberto = liberado(mi, 0);
@@ -456,6 +481,7 @@
           .map((n, ni) => {
             const lib = liberado(mi, ni);
             const d = dados(n.id);
+            if (comProgresso && lib && !feito(n) && !continuar) continuar = { mi, ni, titulo: n.titulo };
             return (
               '<button class="no' + (lib ? '' : ' trancado') + (d.estrelas ? ' feito' : '') + (n.chefe ? ' chefe' : '') + '" ' + (lib ? '' : 'disabled ') +
               'data-m="' + mi + '" data-n="' + ni + '" title="' + esc(n.titulo) + '">' +
@@ -475,23 +501,16 @@
         );
       })
       .join('');
-    const obras = EM_OBRA.map(
-      (m, i) =>
-        '<section class="mundo fechado obra"><div class="mundo-cabeca"><img class="retrato" src="' + m.retrato + '" alt="">' +
-        '<div><div class="mundo-turno">TURNO ' + (B.mundos.length + i + 1) + ' · EM OBRA</div><h2>' + esc(m.nome) + '</h2>' +
-        '<div class="mundo-assunto">' + esc(m.assunto) + '</div><p class="mundo-fala">' + esc(m.fala) + '</p></div></div></section>'
-    ).join('');
-
     $('#app').innerHTML =
       topoHtml('jogo') +
       '<main class="mapa"><section class="intro"><h1>Cada gato na porta é uma requisição.</h1>' +
-      '<p>Você é a plantonista nova. Escreve o código, aperta <b>Rodar</b> e descobre quem entra e quem fica do lado de fora. ' +
-      'Código de verdade: Python de Lambda, rotas de API Gateway e TypeScript com RxJS, tudo rodando aqui no navegador.</p>' +
-      '<p class="intro-regra"><span class="estrela cheia">★★★</span> no máximo 1 dica e 5 tentativas &nbsp; <span class="estrela cheia">★★</span> pediu a segunda dica ou passou de 5 tentativas &nbsp; <span class="estrela cheia">★</span> resolveu de algum jeito</p></section>' +
-      mundos + obras + '</main>';
+      (continuar ? '<button class="btn btn-rodar" id="continuar">Continuar · ' + esc(continuar.titulo) + ' →</button>' : '<p>Abra uma fase, mude o trecho indicado e aperte <b>Rodar</b>. Cada gato na fila testa uma resposta do seu código.</p>') +
+      '<p class="intro-regra">Se errar duas vezes, a primeira dica aparece sozinha.</p></section>' +
+      mundos + '</main>';
     document.body.className = 'no-mapa';
     ligarModos();
     endereco('');
+    if (continuar) $('#continuar').addEventListener('click', () => abrirNivel(continuar.mi, continuar.ni));
     $('#app').querySelectorAll('.no:not([disabled])').forEach((b) => b.addEventListener('click', () => abrirNivel(+b.dataset.m, +b.dataset.n)));
     window.scrollTo(0, 0);
   }
@@ -587,18 +606,19 @@
   let relogio = null;
   function guardarCodigo() {
     clearTimeout(relogio);
-    relogio = setTimeout(() => {
-      if (!atual) return;
-      dados(atual.nivel.id).codigo = atual.editor.ler();
-      salvar();
-    }, 400);
+    relogio = setTimeout(salvarRascunho, 400);
   }
-
-  function sairDaFase() {
-    if (!atual) return;
+  function salvarRascunho() {
+    if (!atual || !atual.editor) return;
     clearTimeout(relogio);
     dados(atual.nivel.id).codigo = atual.editor.ler();
     salvar();
+  }
+  window.addEventListener('pagehide', salvarRascunho);
+
+  function sairDaFase() {
+    if (!atual) return;
+    salvarRascunho();
     atual.cena.limpar();
     soltarLinha();
     cancelAnimationFrame(atual.cena.raf);
@@ -628,6 +648,7 @@
       '<button class="btn btn-fantasma oculto" id="solucao">Ver solução</button>' +
       '<label class="rapido" title="Velocidade dos gatos na cena">velocidade <select id="velocidade"><option value="lento">lenta</option><option value="normal">normal</option><option value="rapido">rápida</option></select></label>' +
       '<button class="btn btn-rodar" id="rodar">▶ Rodar <span class="atalho"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></button></div>' +
+      '<div id="dica-editor" class="dica-editor" role="status" aria-live="polite"></div>' +
       '<div id="editor"></div>' + (nivel.tipo === 'python' ? htmlDepurador() : '') + '</section></div>';
 
     atual = { mi, ni, mundo, nivel, resultados: null, mostrados: 0, revelado: false, rodando: false, aba: 'missao', aberto: -1, erroGeral: null, logJs: [], htmlAntes: [] };
@@ -660,6 +681,7 @@
     });
     $('#app').querySelectorAll('.aba').forEach((a) => a.addEventListener('click', () => trocarAba(a.dataset.aba)));
     atualizarBarra();
+    atualizarDica();
     trocarAba('missao');
     B.aquecer(nivel.tipo).catch(() => {});
     window.scrollTo(0, 0);
@@ -668,8 +690,9 @@
   function atualizarBarra() {
     const d = dados(atual.nivel.id);
     $('#recorde').innerHTML = d.estrelas ? 'seu recorde ' + estrelasHtml(d.estrelas) : 'tentativas: ' + d.tentativas;
-    $('#dica').textContent = d.dicas >= atual.nivel.dicas.length ? 'Dicas (' + d.dicas + ')' : 'Dica' + (d.dicas ? ' (' + d.dicas + '/' + atual.nivel.dicas.length + ')' : '');
-    $('#solucao').classList.toggle('oculto', !(LIVRE || d.solucaoVista || (d.tentativas >= 3 && !d.estrelas)));
+    const visiveis = dicasVisiveis(d, atual.nivel);
+    $('#dica').textContent = visiveis >= atual.nivel.dicas.length ? 'Ver dicas' : visiveis ? 'Mais uma dica' : 'Dica';
+    $('#solucao').classList.toggle('oculto', !(LIVRE || d.solucaoVista || d.falhas >= ERROS_PARA_SOLUCAO));
     const vis = atual.nivel.visitantes;
     const ok = atual.resultados ? atual.resultados.slice(0, atual.mostrados).filter((r) => r.ok).length : 0;
     $('#placar').textContent = atual.resultados ? ok + '/' + vis.length : '(' + vis.length + ')';
@@ -843,7 +866,7 @@
 
   /* ---------- depurador (só nas fases de Python) ----------
      Enquanto o gato espera na porta, a cena anda pelo código linha por linha e mostra
-     o que entrou (event e context), o que está rodando e o que saiu. */
+     a entrada do Gateway, a execução no backend Python e a resposta do Gateway. */
   let pararNaLinha = false; // "parar em cada linha": só anda quando ela clica
   let seguirLinha = null;
 
@@ -872,9 +895,9 @@
       '<span class="rotulo">DEPURADOR</span><span class="dep-quem" id="dep-quem"></span><span class="espaco"></span>' +
       '<label class="passo-liga" title="A cena para em cada linha e só continua quando você clica"><input type="checkbox" id="dep-parar"> parar em cada linha</label>' +
       '<button class="btn btn-passo" id="dep-prox" disabled>Próxima linha ▶</button></div>' +
-      '<div class="dep-cols"><div class="dep-col"><div class="rotulo">1 · ENTROU</div><div class="dep-corpo" id="dep-entrou"></div></div>' +
-      '<div class="dep-col"><div class="rotulo">2 · RODANDO</div><div class="dep-corpo" id="dep-agora"></div></div>' +
-      '<div class="dep-col"><div class="rotulo">3 · SAIU</div><div class="dep-corpo" id="dep-saiu"></div></div></div></div>'
+      '<div class="dep-cols"><div class="dep-col"><div class="rotulo">1 · ENTRADA DO GATEWAY</div><div class="dep-corpo" id="dep-entrou"></div></div>' +
+      '<div class="dep-col"><div class="rotulo">2 · BACKEND PYTHON</div><div class="dep-corpo" id="dep-agora"></div></div>' +
+      '<div class="dep-col"><div class="rotulo">3 · RESPOSTA DO GATEWAY</div><div class="dep-corpo" id="dep-saiu"></div></div></div></div>'
     );
   }
 
@@ -946,7 +969,7 @@
       const p = dep.passos[k];
       atual.editor.apontar(p.n, p.ate, p.t === 'x');
       pintarDepurador();
-      // no celular as três colunas viram um carrossel: ele acompanha entrou, rodando, saiu
+      // no celular as colunas acompanham o pedido no carrossel
       if (!dep.carga) mostrarColuna(k === 0 ? 0 : k === n - 1 ? 2 : 1);
       if (pararNaLinha) await esperarLinha();
       else await new Promise((ok) => setTimeout(ok, k === n - 1 ? ms * 1.5 : ms));
@@ -1008,16 +1031,15 @@
   }
 
   function htmlEntrou(dep) {
-    if (dep.carga) return '<p class="dep-vazio">Ninguém entrou ainda. É o <b>cold start</b>: a Lambda estava dormindo e o Python está lendo o arquivo pela primeira vez.</p>';
+    if (dep.carga) return '<p class="dep-vazio">A Lambda está iniciando (<b>cold start</b>). O <code>handler</code> ainda não recebeu o <code>event</code>.</p>';
     const exec = atual.resultados[dep.i].exec;
     const codigo = atual.codigoRodado || '';
     const linhas = linhasEvent(exec.event, codigo);
-    const usaContext = /\bcontext\s*\./.test(codigo.replace(/#.*$/gm, ''));
-    let h = '<div class="dep-mini"><code>event</code> é o pedido do gato, montado pelo API Gateway</div><div class="codigo">';
+    let h = '<div class="dep-mini">O Gateway envia o pedido do gato ao Python como <code>event</code>.</div><div class="codigo">';
     h += linhas.map((l) => '<div class="linha' + (l.usa ? ' usa' : '') + (l.falta ? ' falta' : '') + '">' + esc(l.t) + (l.nota ? (l.t ? '  ' : '') + '<span class="h-com"># ' + esc(l.nota) + '</span>' : '') + '</div>').join('');
     h += '</div>';
     if (linhas.some((l) => l.usa)) h += '<div class="dep-legenda"><span class="dep-amostra"></span> chaves que o seu código lê</div>';
-    h += '<div class="dep-mini"><code>context</code> são dados da execução, não do pedido' + (usaContext ? '' : ' (seu código não usa, e em API quase ninguém usa)') + '</div><div class="codigo">';
+    h += '<div class="dep-mini">A Lambda fornece <code>context</code> com dados da execução.</div><div class="codigo">';
     const ctx = exec.context || {};
     h += Object.keys(ctx).map((k) => '<div class="linha">context.' + esc(k) + (k.endsWith('()') ? '  → ' : ' = ') + esc(JSON.stringify(ctx[k])) + '</div>').join('');
     return h + '</div>';
@@ -1035,7 +1057,7 @@
       texto = 'Antes do primeiro pedido o Python lê o arquivo inteiro, de cima pra baixo, uma vez só. Cria as variáveis de fora e as funções. O handler ainda não rodou.';
     } else if (p.t === 'c') {
       titulo = p.f === 'handler' ? 'A Lambda chamou handler(event, context)' : 'Entrou em ' + p.f + '()';
-      texto = p.f === 'handler' ? 'Os dois chegam prontos: quem monta é a AWS, não você.' : 'Os valores passados viram as variáveis daqui de dentro.';
+      texto = p.f === 'handler' ? 'O Python recebe o event do Gateway e o context da Lambda.' : 'Os valores passados viram as variáveis daqui de dentro.';
     } else if (p.t === 'l') {
       titulo = 'Linha ' + p.n + (p.f !== 'handler' ? ' · dentro de ' + p.f + '()' : '');
     } else if (p.t === 'x') {
@@ -1043,7 +1065,7 @@
       texto = dep.passos[dep.k + 1] ? 'Tem um except esperando esse erro: o código pula pra lá.' : 'Ninguém tratou esse erro. O handler para aqui, sem devolver nada.';
     } else {
       titulo = p.f === 'handler' ? 'O handler terminou' : p.f + '() devolveu';
-      texto = p.f === 'handler' ? 'O que ele devolveu está na coluna 3.' : '';
+      texto = p.f === 'handler' ? 'O Gateway usa o retorno do Python para montar a resposta HTTP.' : '';
     }
     let h = '<div class="dep-titulo' + (p.t === 'x' ? ' erro' : '') + '">' + esc(titulo) + '</div>';
     if (trecho && p.t !== 'c') h += '<pre class="dep-trecho">' + esc(trecho) + (p.ate > p.n ? '  …' : '') + '</pre>';
@@ -1056,30 +1078,39 @@
       h += '<div class="dep-mini">variáveis' + (p.f !== 'handler' ? ' de ' + esc(p.f) + '()' : '') + '</div>';
       h += p.v.length
         ? p.v.map((x) => '<div class="dep-var' + (ant && ant.f === p.f && antes[x[0]] !== x[1] ? ' mudou' : '') + '"><b>' + esc(x[0]) + '</b> = ' + esc(x[1]) + '</div>').join('')
-        : '<div class="dep-var vazio">nenhuma criada ainda (event e context estão na coluna 1)</div>';
+        : '<div class="dep-var vazio">Nenhuma criada ainda. Veja event e context na Entrada do Gateway.</div>';
     }
     return h + '<div class="dep-conta">passo ' + (dep.k + 1) + ' de ' + dep.passos.length + '</div>';
   }
 
   function htmlSaiu(dep) {
-    if (dep.carga) return '<p class="dep-vazio">Ainda não tem pedido, então não tem resposta. Isto acontece uma vez, antes do primeiro gato.</p>';
-    if (dep.k < dep.passos.length - 1) return '<p class="dep-vazio">O handler ainda está rodando…</p>';
+    if (dep.carga) return '<p class="dep-vazio">O backend ainda está iniciando. A resposta HTTP aparece depois que o pedido for processado.</p>';
+    if (dep.k < dep.passos.length - 1) return '<p class="dep-vazio">O Gateway está aguardando o backend Python…</p>';
     const res = atual.resultados[dep.i];
     const exec = res.exec;
-    let h = '';
     if (!exec.temRetorno) {
-      h += '<div class="dep-mini">o handler quebrou' + (res.erro && res.erro.linha ? ' na linha ' + res.erro.linha : '') + ' e não devolveu nada</div>';
-      h += '<div class="dep-mini">o gateway entrega pro gato</div><div class="dep-http falha">HTTP 500</div><pre class="dep-trecho">{"message": "Internal Server Error"}</pre>';
-      return h + '<p class="dep-texto">O gato nunca vê o seu erro. Quem vê é você, no log.</p>';
+      const linha = res.erro?.linha ? ' na linha ' + res.erro.linha : '';
+      return '<div class="dep-http falha">HTTP 500</div><div class="dep-mini">Corpo enviado ao gato no simulador</div>' +
+        '<pre class="dep-trecho">{"message": "Internal Server Error"}</pre>' +
+        '<p class="dep-texto">O backend Python falhou' + esc(linha) + '. Veja o erro na aba Visitantes.</p>';
     }
-    h += '<div class="dep-mini">o <code>return</code> do handler</div><pre class="dep-trecho">' + (exec.retorno === null ? 'None' : esc(JSON.stringify(exec.retorno, null, 2))) + '</pre>';
-    if (exec.retorno === null) h += '<p class="dep-texto">None é o que o Python devolve quando a função acaba sem <code>return</code>.</p>';
+
     const r = res.resposta;
-    h += '<div class="dep-mini">o gateway entrega pro gato</div><div class="dep-http ' + (res.ok ? 'ok' : 'falha') + '">HTTP ' + esc(String(r.status)) + '</div>';
-    h += '<pre class="dep-trecho">' + (r.body === undefined || r.body === null ? '(corpo vazio)' : esc(typeof r.body === 'string' ? r.body : JSON.stringify(r.body))) + '</pre>';
-    if (r.inferido) h += '<p class="dep-texto">Sem <code>statusCode</code> no retorno, o gateway assume 200 e manda o retorno inteiro como corpo.</p>';
-    if (r.problema) h += '<p class="dep-texto">' + esc(r.problema) + '</p>';
-    return h + '<div class="dep-veredito ' + (res.ok ? 'ok' : 'falha') + '">' + (res.ok ? '✓ era o que o gato esperava' : '✗ não era o esperado (o motivo está na aba Visitantes)') + '</div>';
+    let h = '';
+    if (r.problema) {
+      h += '<div class="dep-titulo erro">Retorno inválido</div><p class="dep-texto">' + esc(r.problema) + '</p>';
+    } else {
+      const corpo = r.body == null || r.body === '' ? '(corpo vazio)' : r.body;
+      h += '<div class="dep-http ' + (res.ok ? 'ok' : 'falha') + '">HTTP ' + esc(r.status) + '</div>' +
+        '<div class="dep-mini">Corpo enviado ao gato</div><pre class="dep-trecho">' + esc(corpo) + '</pre>';
+      if (r.inferido) h += '<p class="dep-texto">Sem <code>statusCode</code>, o Gateway usa 200 e envia o retorno como JSON.</p>';
+    }
+    h += '<div class="dep-veredito ' + (res.ok ? 'ok' : 'falha') + '">' +
+      (res.ok ? '✓ era o que o gato esperava' : '✗ veja o motivo na aba Visitantes') + '</div>';
+    h += '<div class="dep-mini">Retorno do Python para o Gateway</div><pre class="dep-trecho">' +
+      (exec.retorno === null ? 'None' : esc(JSON.stringify(exec.retorno, null, 2))) + '</pre>';
+    if (exec.retorno === null) h += '<p class="dep-texto">O Python devolve <code>None</code> quando a função termina sem <code>return</code>.</p>';
+    return h;
   }
 
   function pintarDepurador() {
@@ -1087,9 +1118,9 @@
     const dep = atual.dep;
     if (!dep) {
       $('#dep-quem').textContent = 'aperte Rodar';
-      $('#dep-entrou').innerHTML = '<p class="dep-vazio">Cada gato chega com dois pacotes: <code>event</code> (o pedido dele) e <code>context</code> (dados da execução). Os dois aparecem aqui, do jeito que a Lambda recebe.</p>';
-      $('#dep-agora').innerHTML = '<p class="dep-vazio">A linha que está rodando acende no editor. Aqui ficam as variáveis, com o valor que têm naquele momento.</p>';
-      $('#dep-saiu').innerHTML = '<p class="dep-vazio">O que o <code>return</code> devolveu e o que o gateway entrega pro gato.</p>';
+      $('#dep-entrou').innerHTML = '<p class="dep-vazio">Aqui vai aparecer o <code>event</code> que o Gateway envia ao Python, junto com o <code>context</code> da Lambda.</p>';
+      $('#dep-agora').innerHTML = '<p class="dep-vazio">Acompanhe a linha que o Python está executando e os valores das variáveis.</p>';
+      $('#dep-saiu').innerHTML = '<p class="dep-vazio">Veja o status HTTP e o corpo que o Gateway envia ao gato. Abaixo aparece o retorno original do Python.</p>';
       atual.depEntrou = null;
       return;
     }
@@ -1119,11 +1150,12 @@
     const n = atual.nivel;
     const d = dados(n.id);
     let dicas = '';
-    for (let i = 0; i < d.dicas && i < n.dicas.length; i++) dicas += '<div class="caixa caixa-dica"><div class="rotulo">DICA ' + (i + 1) + '</div><p>' + n.dicas[i] + '</p></div>';
+    const visiveis = dicasVisiveis(d, n);
+    for (let i = 0; i < visiveis; i++) dicas += '<div class="caixa caixa-dica"><div class="rotulo">DICA ' + (i + 1) + '</div><p>' + n.dicas[i] + '</p></div>';
     $('#painel').innerHTML =
+      '<div class="caixa caixa-missao"><div class="rotulo">O QUE FAZER</div><p>' + n.missao + '</p></div>' +
       '<div class="ponte"><div class="caixa caixa-sabe"><div class="rotulo">VOCÊ JÁ SABE</div><p>' + n.sabe + '</p></div>' +
       '<div class="caixa caixa-aqui"><div class="rotulo">AQUI NO BECO</div><p>' + n.aqui + '</p></div></div>' +
-      '<div class="caixa caixa-missao"><div class="rotulo">MISSÃO</div><p>' + n.missao + '</p></div>' +
       (n.cola ? '<details class="caixa caixa-cola"' + (atual.colaAberta ? ' open' : '') + '><summary class="rotulo">COLA <span>clique pra abrir, não custa estrela</span></summary><p>' + n.cola + '</p></details>' : '') + dicas;
     const cola = $('#painel').querySelector('.caixa-cola');
     if (cola) cola.addEventListener('toggle', () => (atual.colaAberta = cola.open));
@@ -1134,7 +1166,7 @@
     const e = v.espera;
     if (n.tipo === 'python') return e.status + (e.texto !== undefined ? ' "' + e.texto + '"' : e.json !== undefined ? ' + JSON' : e.chave ? ' + {"' + e.chave + '": ...}' : '');
     if (n.tipo === 'gateway') return e.cors ? 'barrado (CORS)' : e.destino ? '→ ' + e.destino : String(e.status);
-    return JSON.stringify(e);
+    return v.resumo || JSON.stringify(e);
   }
 
   function painelVisitantes() {
@@ -1146,7 +1178,8 @@
         '<p class="erro-pt">' + esc(q.pt.charAt(0).toUpperCase() + q.pt.slice(1)) + '</p>' +
         (q.depois ? '<div class="erro-troca"><div><span>você escreveu</span><code class="antes">' + esc(q.antes) + '</code></div><div><span>tente assim</span><code class="depois">' + esc(q.depois) + '</code></div></div>' : '') +
         '<p class="erro-bruto">O que a máquina disse: <code>' + esc(q.bruto) + '</code></p></div>';
-    } else if (atual.erroGeral) h += '<div class="caixa caixa-erro"><div class="rotulo">NÃO RODOU</div><pre>' + esc(atual.erroGeral) + '</pre></div>';
+    } else if (atual.falhaCarga) h += '<div class="caixa caixa-erro"><div class="rotulo">' + esc(atual.falhaCarga.titulo.toUpperCase()) + '</div><p>' + esc(atual.falhaCarga.texto) + '</p></div>';
+    else if (atual.erroGeral) h += '<div class="caixa caixa-erro"><div class="rotulo">NÃO RODOU</div><pre>' + esc(atual.erroGeral) + '</pre></div>';
     if (atual.carregando) h += '<div class="caixa caixa-dica"><p>' + esc(atual.carregando) + '</p></div>';
     n.visitantes.forEach((v, i) => {
       const escondido = v.oculto && !atual.revelado;
@@ -1159,8 +1192,10 @@
       h += '<span class="vis-marca">' + marca + '</span></div>';
       if (atual.aberto === i && !escondido) {
         h += '<div class="vis-detalhe"><div class="vis-espera">Espera: <code>' + esc(resumoEspera(v)) + '</code></div>';
-        if (res && res.erro && res.erro === atual.quebra) h += '<pre class="vis-erro">O código quebrou antes de responder, então este gato levou um 500.' + (res.erro.linha ? ' O recado está na linha ' + res.erro.linha + ' do editor.' : '') + '</pre>';
+        if (n.tipo === 'python' && res && res.erro && res.erro === atual.quebra) h += '<pre class="vis-erro">O código quebrou antes de responder, então este gato levou um 500.' + (res.erro.linha ? ' O recado está na linha ' + res.erro.linha + ' do editor.' : '') + '</pre>';
         else if (res && res.detalhe) h += '<pre class="vis-erro">' + esc(res.detalhe) + '</pre>';
+        if (res && res.recebido) h += '<div class="vis-espera">Recebeu <code>' + esc(res.recebido) + '</code></div>';
+        if (res && res.percurso) h += '<div class="rotulo">CAMINHO DO PEDIDO</div><pre>' + esc(res.percurso.join('\n')) + '</pre>';
         if (res && res.saida) h += '<div class="rotulo">SEUS PRINTS</div><pre>' + esc(res.saida) + '</pre>';
         if (n.tipo === 'python') {
           if (v.espera.json !== undefined) h += '<div class="rotulo">CORPO ESPERADO</div><pre>' + esc(JSON.stringify(v.espera.json)) + '</pre>';
@@ -1181,13 +1216,32 @@
     );
   }
 
+  function dicasVisiveis(d, nivel) {
+    const automaticas = ERROS_PARA_DICAS.filter((limite) => d.falhas >= limite).length;
+    return Math.min(nivel.dicas.length, Math.max(d.dicas, automaticas));
+  }
+
+  function atualizarDica() {
+    const { nivel } = atual;
+    const visiveis = dicasVisiveis(dados(nivel.id), nivel);
+    $('#dica-editor').innerHTML = visiveis
+      ? '<strong>Dica ' + visiveis + '</strong><p>' + nivel.dicas[visiveis - 1] + '</p>'
+      : '';
+  }
+
   function pedirDica() {
-    const d = dados(atual.nivel.id);
-    if (d.dicas < atual.nivel.dicas.length) {
-      d.dicas++;
+    const { nivel } = atual;
+    const d = dados(nivel.id);
+    const visiveis = dicasVisiveis(d, nivel);
+    if (visiveis < nivel.dicas.length) {
+      d.dicas = visiveis + 1;
+      d.dicasPedidas++;
       salvar();
+      atualizarBarra();
+      atualizarDica();
+      if (atual.aba === 'missao') painelMissao();
+      return;
     }
-    atualizarBarra();
     trocarAba('missao');
     const p = $('#painel');
     p.scrollTop = p.scrollHeight;
@@ -1197,7 +1251,9 @@
     if (!window.confirm('Voltar o código pro começo e zerar tentativas e dicas desta fase? (Seu recorde de estrelas fica.)')) return;
     const d = dados(atual.nivel.id);
     d.tentativas = 0;
+    d.falhas = 0;
     d.dicas = 0;
+    d.dicasPedidas = 0;
     d.solucaoVista = false;
     d.codigo = atual.nivel.inicial;
     salvar();
@@ -1210,7 +1266,14 @@
     atual.cena.limpar();
     limparDepurador();
     esconderDerrota();
+    esconderAviso();
+    atual.falhaCarga = null;
+    atual.carregando = null;
+    atual.rodada = null;
+    atual.rodando = false;
+    $('#rodar').disabled = false;
     atualizarBarra();
+    atualizarDica();
     trocarAba(atual.aba === 'codigo' ? 'codigo' : 'missao');
   }
 
@@ -1230,9 +1293,11 @@
     const nivel = atual.nivel;
     const d = dados(nivel.id);
     const codigo = atual.editor.ler();
+    const rodada = Symbol();
+    atual.rodada = rodada;
+    const emCurso = () => atual === sessao && sessao.rodada === rodada;
     atual.rodando = true;
     d.codigo = codigo;
-    d.tentativas++;
     salvar();
     $('#rodar').disabled = true;
     atual.erroGeral = null;
@@ -1245,21 +1310,59 @@
     limparDepurador();
     esconderDerrota();
     baixarGatinho();
+    atual.falhaCarga = null;
     atual.codigoRodado = codigo;
-    atual.carregando = nivel.tipo === 'python' ? 'Acordando o Python… (na primeira vez demora uns segundos, igual cold start)' : nivel.tipo === 'ts' ? 'Preparando o TypeScript…' : null;
+    atual.carregando = nivel.tipo === 'python' ? 'Acordando o Python… (na primeira vez demora uns segundos, igual cold start)' : NOME_MOTOR[nivel.tipo] ? 'Preparando ' + NOME_MOTOR[nivel.tipo] + '…' : null;
     atual.logJs = [];
     if (atual.aba === 'dentro') painelDentro();
     else if (atual.aba !== 'codigo') trocarAba('visitantes'); // no celular, quem rodou da aba Código fica nela
     atualizarBarra();
 
+    esconderAviso();
+    const motor = NOME_MOTOR[nivel.tipo];
+    // só mostra "baixando" se demorar: com o motor já carregado a resposta vem em milissegundos
+    const avisoRelogio = motor
+      ? setTimeout(() => {
+          if (emCurso() && atual.carregando)
+            mostrarAviso({ titulo: 'Acordando ' + motor + '…', texto: 'Na primeira vez ele é baixado inteiro, e é grande. Em internet de celular pode levar até um minuto. Os gatos entram assim que terminar.' });
+        }, 400)
+      : null;
     let r;
+    let limiteCarga;
     try {
-      r = await B.rodar(codigo, nivel);
+      // quem demora demais é a internet, não o código: depois de 90 s solta o botão (o download continua por trás)
+      r = await Promise.race([
+        B.rodar(codigo, nivel),
+        new Promise((_, falha) => {
+          limiteCarga = setTimeout(() => falha(Object.assign(new Error('demorou'), { demorou: true })), 90000);
+        }),
+      ]);
     } catch (e) {
-      r = { erroGeral: e.message || String(e), resultados: [] };
+      // exceção aqui é sempre o motor que não carregou: erro no código dela volta como erroGeral, sem exceção
+      r = { erroGeral: e.message || String(e), resultados: [], falhaCarga: true, demorou: !!e.demorou };
+    } finally {
+      clearTimeout(avisoRelogio);
+      clearTimeout(limiteCarga);
     }
-    if (atual !== sessao) return;
+    if (!emCurso()) return;
     atual.carregando = null;
+    esconderAviso();
+    if (r.falhaCarga) {
+      // não foi culpa dela: não gasta tentativa, não explode gatinho, e explica o que houve
+      const nome = motor || 'o simulador';
+      const titulo = r.demorou ? nome.replace(/^o /, 'O ') + ' está demorando' : 'Não consegui baixar ' + nome;
+      const texto = r.demorou
+        ? 'A internet está lenta. Ele continua baixando por trás: espere um pouco e tente de novo.'
+        : 'Não é erro no seu código. A internet deste aparelho não deixou baixar ' + nome + '. Confira a conexão (ou troque de Wi-Fi para dados) e tente de novo.';
+      mostrarAviso({ titulo, texto, botao: 'Tentar de novo', falha: true });
+      atual.falhaCarga = { titulo, texto };
+      atual.rodando = false;
+      $('#rodar').disabled = false;
+      if (atual.aba === 'visitantes') painelVisitantes();
+      atualizarBarra();
+      return;
+    }
+    atual.falhaCarga = null;
     // o primeiro erro de código (com linha) vai pro editor e pro topo do painel
     const comErro = r.erroInfo || (r.resultados.find((x) => x.erro) || {}).erro || null;
     if (comErro) {
@@ -1283,37 +1386,39 @@
       }));
       const depura = nivel.tipo === 'python';
       const ritmo = RITMOS[velocidade()];
-      const ainda = (vivo) => () => vivo() && atual === sessao && atual.resultados === r.resultados;
+      const ainda = (vivo) => () => vivo() && emCurso() && atual.resultados === r.resultados;
       await atual.cena.tocar(fila, r.resultados, {
         ritmo,
         aoAcordar: depura ? (vivo) => depurar({ i: -1, carga: true, passos: r.rastroCarga || [] }, ritmo, ainda(vivo)) : null,
         aoExecutar: depura ? (i, vivo) => depurar({ i, passos: r.resultados[i].exec.rastro }, ritmo, ainda(vivo)) : null,
         aoResolver: (i) => {
-          if (atual !== sessao) return;
+          if (!emCurso()) return;
           atual.mostrados = i + 1;
           if (atual.aba === 'visitantes') painelVisitantes();
           atualizarBarra();
         },
       });
-      if (atual !== sessao) return;
-      if (atual.resultados !== r.resultados) {
-        // ela apertou Reiniciar no meio da cena: esta rodada não vale mais
-        atual.rodando = false;
-        $('#rodar').disabled = false;
-        return;
-      }
+      if (!emCurso()) return;
       atual.editor.desapontar();
       atual.mostrados = r.resultados.length;
       const primeiraFalha = r.resultados.findIndex((x) => !x.ok);
       atual.aberto = primeiraFalha;
       if (depura) mostrarExec(primeiraFalha < 0 ? r.resultados.length - 1 : primeiraFalha);
-      if (primeiraFalha < 0) vitoria();
     }
     atual.rodando = false;
-    if (r.erroGeral) mostrarDerrota('NÃO RODOU', 'o código quebrou antes de chegar na porta');
-    else if (r.resultados.some((x) => !x.ok)) {
-      const fora = r.resultados.filter((x) => !x.ok).length;
-      mostrarDerrota('AINDA NÃO', fora === r.resultados.length ? 'nenhum visitante saiu como devia' : fora + ' de ' + r.resultados.length + (fora === 1 ? ' visitante não saiu como devia' : ' visitantes não saíram como deviam'));
+    d.tentativas++;
+    const fora = r.resultados.filter((x) => !x.ok).length;
+    if (r.erroGeral || fora) {
+      const antes = dicasVisiveis(d, nivel);
+      d.falhas++;
+      salvar();
+      const novaDica = dicasVisiveis(d, nivel) > antes;
+      if (novaDica) atualizarDica();
+      if (telaPequena.matches && (novaDica || d.falhas === ERROS_PARA_SOLUCAO)) trocarAba('codigo');
+      if (r.erroGeral) mostrarDerrota('NÃO RODOU', 'o código quebrou antes de chegar na porta');
+      else mostrarDerrota('AINDA NÃO', fora === r.resultados.length ? 'nenhum visitante saiu como devia' : fora + ' de ' + r.resultados.length + (fora === 1 ? ' visitante não saiu como devia' : ' visitantes não saíram como deviam'));
+    } else {
+      vitoria();
     }
     $('#rodar').disabled = false;
     if (atual.aba === 'visitantes') painelVisitantes();
@@ -1326,9 +1431,9 @@
     const d = dados(nivel.id);
     let n = 3;
     const motivos = [];
-    if (d.dicas > 1) {
+    if (d.dicasPedidas > 1) {
       n--;
-      motivos.push('pediu ' + d.dicas + ' dicas');
+      motivos.push('pediu ' + d.dicasPedidas + ' dicas');
     }
     if (d.tentativas > 5) {
       n--;
@@ -1355,7 +1460,7 @@
       '<p class="modal-sub">' + (motivos.length ? motivos.join(', ') + '. Dá pra buscar as 3 estrelas com <b>Reiniciar</b>.' : 'Resolvido em ' + d.tentativas + (d.tentativas === 1 ? ' tentativa.' : ' tentativas.')) + '</p>' +
       (depois !== antes ? '<p class="modal-patente">Nova patente: <b>' + depois + '</b></p>' : '') +
       '<div class="caixa caixa-relatorio"><div class="rotulo">RELATÓRIO DO PLANTÃO</div><p>' + nivel.relatorio + '</p></div>' +
-      (fimDoTurno ? '<div class="modal-colecao"><img class="retrato" src="' + mundo.retrato + '" alt=""><p><b>' + esc(mundo.nome) + '</b> agora te respeita.' + (proxMundo ? ' O turno de <b>' + esc(proxMundo.nome) + '</b> está aberto.' : ' Os próximos turnos estão em obra.') + '</p></div>' : '') +
+      (fimDoTurno ? '<div class="modal-colecao"><img class="retrato" src="' + mundo.retrato + '" alt=""><p><b>' + esc(mundo.nome) + '</b> agora te respeita.' + (proxMundo ? ' O turno de <b>' + esc(proxMundo.nome) + '</b> está aberto.' : ' Você concluiu a trilha do Beco 404!') + '</p></div>' : '') +
       '<div class="modal-botoes"><button class="btn btn-fantasma" id="m-ficar">Ficar aqui</button><button class="btn btn-fantasma" id="m-mapa">Mapa</button>' +
       (temProxima ? '<button class="btn btn-rodar" id="m-prox">Próxima fase →</button>' : proxMundo ? '<button class="btn btn-rodar" id="m-prox">Próximo turno →</button>' : '') + '</div></div>';
     document.body.appendChild(m);
@@ -1419,6 +1524,15 @@
       if (problema) saida.push({ id: 'carta ' + c.id, solucaoPassa: false, inicialFalha: true, problema });
     });
     return saida;
+  };
+  window.render_game_to_text = () => {
+    if (!atual) return JSON.stringify({ tela: location.hash === '#cartas' ? 'cartas' : 'mapa' });
+    const d = dados(atual.nivel.id);
+    return JSON.stringify({
+      fase: atual.nivel.id, aba: atual.aba, rodando: atual.rodando,
+      tentativas: d.tentativas, falhas: d.falhas, dicas: dicasVisiveis(d, atual.nivel),
+      solucaoDisponivel: !$('#solucao').classList.contains('oculto'),
+    });
   };
   B.abrirNivel = abrirNivel;
   B.mostrarMapa = mostrarMapa;

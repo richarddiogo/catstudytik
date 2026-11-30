@@ -5,10 +5,11 @@
 (function () {
   const B = (window.BECO = window.BECO || {});
 
-  const CDN = {
-    pyodide: 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/',
-    ts: 'https://cdn.jsdelivr.net/npm/typescript@5.4.5/lib/typescript.js',
-    rxjs: 'https://cdn.jsdelivr.net/npm/rxjs@7.8.1/dist/bundles/rxjs.umd.min.js',
+  const MOTOR = {
+    pyodide: new URL('vendor/pyodide/', document.baseURI).href,
+    ts: 'vendor/typescript/lib/typescript.js',
+    rxjs: 'vendor/rxjs/dist/bundles/rxjs.umd.min.js',
+    angular: 'vendor/angular-http.js',
   };
 
   const carregados = {};
@@ -310,8 +311,8 @@ def __beco_invocar(event_json):
   function carregarPython() {
     if (!pyPronto) {
       pyPronto = (async () => {
-        await carregarScript(CDN.pyodide + 'pyodide.js');
-        const py = await window.loadPyodide({ indexURL: CDN.pyodide });
+        await carregarScript(MOTOR.pyodide + 'pyodide.js');
+        const py = await window.loadPyodide({ indexURL: MOTOR.pyodide });
         py.runPython(PY_APOIO);
         return py;
       })().catch((e) => {
@@ -373,7 +374,9 @@ def __beco_invocar(event_json):
     const carregar = py.globals.get('__beco_carregar');
     const invocar = py.globals.get('__beco_invocar');
     const carga = JSON.parse(carregar(codigo));
+    carregar.destroy();
     if (carga.erro) {
+      invocar.destroy();
       const info = diagnosticar(carga.erro, codigo);
       return { erroGeral: textoErro(info), erroInfo: info, resultados: [] };
     }
@@ -392,6 +395,7 @@ def __beco_invocar(event_json):
       exec.temRetorno = true;
       return { ok: !falha, rotulo: String(resp.status), saida: bruto.saida, detalhe: falha, resposta: resp, exec };
     });
+    invocar.destroy();
     return { resultados, rastroCarga: carga.rastro || [] };
   }
 
@@ -500,7 +504,7 @@ def __beco_invocar(event_json):
 
   // ---------- TypeScript + RxJS ----------
   async function rodarTs(codigo, nivel) {
-    await Promise.all([carregarScript(CDN.ts), carregarScript(CDN.rxjs)]);
+    await B.aquecer(nivel.tipo);
     const ts = window.ts;
     const rx = window.rxjs;
     const saida = ts.transpileModule(codigo, {
@@ -528,35 +532,128 @@ def __beco_invocar(event_json):
       const info = diagnosticar(e.message, codigo);
       return { erroGeral: 'Seu código quebrou ao carregar: ' + textoErro(info), erroInfo: info, resultados: [] };
     }
-    const resultados = nivel.visitantes.map((v) => {
+    const resultados = [];
+    for (const v of nivel.visitantes) {
       const antes = logs.length;
       let valor;
       try {
-        valor = v.rodar(modulo, rx);
+        valor = await v.rodar(modulo, rx);
       } catch (e) {
         const info = diagnosticar(e.message, codigo);
-        return { ok: false, rotulo: 'erro', saida: logs.slice(antes).join('\n'), erro: info, detalhe: textoErro(info) };
+        resultados.push({ ok: false, rotulo: 'erro', saida: logs.slice(antes).join('\n'), erro: info, detalhe: textoErro(info) });
+        continue;
       }
       const ok = igual(valor, v.espera);
-      return {
+      resultados.push({
         ok,
         rotulo: ok ? 'ok' : 'diferente',
         saida: logs.slice(antes).join('\n'),
         detalhe: ok ? null : 'Resultado diferente.\n  esperava: ' + mostra(v.espera) + '\n  veio:     ' + mostra(valor),
-      };
+      });
+    }
+    return { resultados };
+  }
+
+  let laboratorio;
+  function carregarLaboratorio() {
+    if (!laboratorio) laboratorio = (async () => {
+      const [py, resposta] = await Promise.all([
+        carregarPython(), fetch('js/niveis/laboratorio.py?v=32'),
+        carregarScript(MOTOR.angular), carregarScript(MOTOR.rxjs),
+      ]);
+      if (!resposta.ok) throw new Error('Falha ao carregar o laboratório Python.');
+      await py.loadPackage('sqlite3');
+      py.runPython(await resposta.text());
+      return py;
+    })().catch((erro) => {
+      laboratorio = null;
+      throw erro;
     });
+    return laboratorio;
+  }
+
+  async function testarPlantao(plantao, visitante, funcao) {
+    const tela = B.telaChat;
+    const http = BecoAngular.cliente((metodo, rota, corpo) =>
+      JSON.parse(plantao.requisicao(metodo, rota, JSON.stringify(corpo))));
+    const ler = (obs) => window.rxjs.firstValueFrom(obs);
+    // HTTP 409 é o resultado esperado ao tentar publicar um rascunho.
+    let recibo;
+    try {
+      recibo = await ler(tela.publicar(http, visitante.documento));
+    } catch (e) {
+      if (e.status !== 409) throw e;
+      recibo = e.error;
+    }
+    if (funcao === 'publicar') {
+      const { base, versao, publicacoes } = JSON.parse(plantao.fotografia());
+      return { estado: recibo.estado, base, versao, publicacoes };
+    }
+    const { id } = await ler(tela.perguntar(http, visitante.pergunta));
+    const pendente = await ler(tela.consultar(http, id));
+    if (pendente.estado !== 'processando') throw new Error('A pergunta precisa ficar disponível para consulta pelo ID.');
+    plantao.processar(id);
+    return ler(tela.consultar(http, id));
+  }
+
+  function erroServico(erro, codigo) {
+    const mensagem = erro.message || String(erro);
+    const linhas = [...mensagem.matchAll(/File "servico\.py", line (\d+)/g)];
+    return diagnosticar(mensagem.trim().split('\n').pop(), codigo, linhas.length ? Number(linhas.at(-1)[1]) : null);
+  }
+
+  async function rodarServico(codigo, nivel) {
+    const py = await carregarLaboratorio();
+    const compilar = py.globals.get('compilar_plantao');
+    let funcoes;
+    try {
+      funcoes = compilar(codigo, nivel.funcao);
+    } catch (e) {
+      const info = erroServico(e, codigo);
+      return { erroGeral: textoErro(info), erroInfo: info, resultados: [] };
+    } finally {
+      compilar.destroy();
+    }
+    const abrir = py.globals.get('abrir_plantao');
+    const resultados = [];
+    try {
+      for (const v of nivel.visitantes) {
+        const plantao = abrir(v.confirmado, funcoes);
+        try {
+          const valor = await testarPlantao(plantao, v, nivel.funcao);
+          const ok = igual(valor, v.espera);
+          const percurso = JSON.parse(plantao.fotografia()).caminho;
+          const recebido = nivel.funcao === 'responder' && Array.isArray(valor?.fontes)
+            ? valor.texto + (valor.fontes.length ? ' · fonte ' + valor.fontes.join(', ') : '') : mostra(valor);
+          resultados.push({ ok, rotulo: ok ? 'ok' : 'revisar', percurso, recebido,
+            detalhe: ok ? null : 'Esperava: ' + v.resumo + '\nVeio: ' + mostra(valor) });
+        } catch (e) {
+          const info = erroServico(e, codigo);
+          resultados.push({ ok: false, rotulo: 'erro', erro: info, detalhe: textoErro(info) });
+        } finally {
+          plantao.fechar();
+          plantao.destroy();
+        }
+      }
+    } finally {
+      abrir.destroy();
+      funcoes.destroy();
+    }
     return { resultados };
   }
 
   B.rodar = function (codigo, nivel) {
     if (nivel.tipo === 'python') return rodarPython(codigo, nivel);
+    if (nivel.tipo === 'ecs') return rodarServico(codigo, nivel);
     if (nivel.tipo === 'gateway') return rodarGateway(codigo, nivel);
     return rodarTs(codigo, nivel);
   };
   B.explicarErro = diagnosticar;
   B.aquecer = function (tipo) {
     if (tipo === 'python') return carregarPython();
-    if (tipo === 'ts') return Promise.all([carregarScript(CDN.ts), carregarScript(CDN.rxjs)]);
+    if (tipo === 'ecs') return carregarLaboratorio();
+    if (tipo === 'angular') return Promise.all([B.aquecer('ts'), carregarScript(MOTOR.angular)]);
+    if (tipo === 'ts') return Promise.all([carregarScript(MOTOR.ts), carregarScript(MOTOR.rxjs)]);
     return Promise.resolve();
   };
 })();

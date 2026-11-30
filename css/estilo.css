@@ -1,3 +1,7 @@
+@font-face { font-family: 'Press Start 2P'; font-weight: 400; font-display: swap; src: url('../vendor/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 400; font-display: swap; src: url('../vendor/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-weight: 600; font-display: swap; src: url('../vendor/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2'); }
+
 :root {
   --fundo: #100e19;
   --painel: #1a1726;
@@ -99,7 +103,7 @@ body.na-fase #app { height: 100vh; display: flex; flex-direction: column; }
 .abas { display: flex; border-bottom: 1px solid var(--borda); flex: none; }
 .aba { font: inherit; font-size: 13px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--suave); padding: 9px 16px; cursor: pointer; }
 .aba.ativa { color: var(--texto); border-bottom-color: var(--ambar); }
-.painel { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: grid; gap: 10px; align-content: start; }
+.painel { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: grid; grid-auto-rows: max-content; gap: 10px; align-content: start; }
 .painel > * { min-width: 0; }
 .caixa { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .rotulo { font-family: var(--pixel); font-size: 8px; color: var(--suave); margin-bottom: 7px; letter-spacing: 0.5px; }
@@ -112,6 +116,10 @@ body.na-fase #app { height: 100vh; display: flex; flex-direction: column; }
 .caixa-missao { border-left: 3px solid var(--verde); background: #18221d; }
 .caixa-missao .rotulo { color: var(--verde); }
 .caixa-dica { border-style: dashed; color: #d9d2ee; }
+.dica-editor { flex: none; margin: 8px 10px 0; padding: 8px 10px; border: 1px solid #614d32; border-left: 3px solid var(--ambar); border-radius: 6px; background: #242019; color: #f3e7cf; font-size: 13px; line-height: 1.45; max-height: 8em; overflow: auto; }
+.dica-editor:empty { display: none; }
+.dica-editor strong { color: var(--ambar); }
+.dica-editor p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .caixa-erro { border-color: #6b2c36; background: #251218; }
 .caixa-erro .rotulo { color: var(--vermelho); }
 .caixa-cola { border-left: 3px solid #c9b8ff; }
@@ -302,7 +310,7 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 /* ---------- cartas (flashcards) ---------- */
 .cartas-tela { max-width: 720px; margin: 0 auto; padding: 26px 20px 60px; display: grid; gap: 16px; }
 #cartas-topo { display: grid; gap: 14px; }
-.baralhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.baralhos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
 .baralho { font: inherit; text-align: left; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 9px 11px; color: var(--texto); cursor: pointer; display: grid; gap: 5px; min-width: 0; }
 .baralho:hover { border-color: #5a5180; }
 .baralho.ativo { border-color: var(--ambar); background: #221d2c; }
@@ -420,7 +428,7 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
   .cartas-tela { flex: 1; min-height: 0; width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
   .cartas-tela .intro { display: none; }
   #cartas-topo { flex: none; gap: 8px; }
-  .baralhos { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .baralhos { grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .baralho { padding: 8px 6px 7px; gap: 3px; text-align: center; border-radius: 9px; }
   .baralho-nome { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .baralho-conta { font-size: 11px; }
@@ -467,3 +475,16 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 .derrota-som.desligado { color: var(--suave); }
 .festa-palco.perdeu { border-color: var(--vermelho); box-shadow: 0 0 34px rgba(255, 100, 100, .25); }
 .festa-texto.perdeu { color: var(--vermelho); text-shadow: 0 0 14px rgba(255, 100, 100, .4); }
+
+/* ---------- aviso por cima da cena: baixando o motor / não deu pra baixar ---------- */
+.palco-aviso { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px 18px; text-align: center; background: rgba(12, 10, 21, .84); animation: derrota-entra .2s ease-out; }
+.aviso-titulo { font-family: var(--pixel); font-size: 11px; line-height: 1.5; color: var(--ambar); }
+.palco-aviso.falha .aviso-titulo { color: var(--vermelho); }
+.aviso-texto { font-size: 13px; line-height: 1.45; color: #e9e4f5; max-width: 420px; }
+.aviso-botao { margin-top: 4px; }
+.aviso-pontos { display: flex; gap: 6px; }
+.aviso-pontos i { width: 8px; height: 8px; background: var(--ambar); animation: aviso-pula 1s ease-in-out infinite; }
+.aviso-pontos i:nth-child(2) { animation-delay: .15s; }
+.aviso-pontos i:nth-child(3) { animation-delay: .3s; }
+@keyframes aviso-pula { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-6px); opacity: 1; } }
+@media (max-width: 880px) { .aviso-texto { font-size: 12px; } .aviso-titulo { font-size: 10px; } }

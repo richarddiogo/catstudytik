@@ -9,6 +9,8 @@
   const PARADA_X = 158;
 
   const PELOS = {
+    choli: { B: '#ffcc58', K: '#83401e', E: '#32201a', P: '#ac5868', W: '#fff1b0' },
+    mona: { B: '#201b2c', K: '#080810', E: '#8cf191', P: '#965775', W: '#4c405e' },
     preto: { B: '#1c1c26', K: '#050508', E: '#f0d94a', P: '#b0667a', W: '#3c3c4a' },
     laranja: { B: '#d8812a', K: '#74390f', E: '#20301a', P: '#f2a0a0', W: '#f3dcb8' },
     cinza: { B: '#8b90a0', K: '#3b3f4e', E: '#1e2c14', P: '#d99aa6', W: '#dadde6' },
@@ -97,6 +99,8 @@
 
   const MASCOTES = {
     dorminhoco: { pelo: 'laranja', dorme: true },
+    choli: { pelo: 'choli', dorme: false },
+    mona: { pelo: 'mona', dorme: false },
     porteiro: { pelo: 'cinza', dorme: false },
     desconfiado: { pelo: 'preto', dorme: false },
   };

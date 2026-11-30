@@ -3,24 +3,32 @@ name: Publicar CatStudyTik
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Gerar e validar o baralho
+    name: Validar o baralho e jogar o percurso completo
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Preparar motores, Angular e cartas
+        run: npm ci
       - name: Gerar JSON e mockup
         run: |
           python legado/baralho.py gerar
@@ -30,9 +38,20 @@ jobs:
       - name: Preparar arquivos públicos
         run: |
           mkdir -p site/legado/data
-          cp -R index.html css js assets site/
+          cp -R index.html css js assets vendor site/
           cp -R legado/mockup.html legado/preview.png legado/preview-mobile.png legado/cards site/legado/
           cp legado/data/dados.json site/legado/data/
+      - name: Percorrer o site de distribuição em desktop e celular
+        timeout-minutes: 12
+        run: |
+          npx playwright install --with-deps chromium
+          pasta=$(mktemp -d)
+          ln -s "$PWD/site" "$pasta/catstudytik"
+          python -m http.server 8803 --bind 127.0.0.1 --directory "$pasta" > "$RUNNER_TEMP/beco-http.log" 2>&1 &
+          servidor=$!
+          trap 'kill "$servidor"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8803/catstudytik/ -o /dev/null
+          BECO_URL=http://127.0.0.1:8803/catstudytik/ npm test
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
