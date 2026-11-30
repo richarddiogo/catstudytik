@@ -20,13 +20,13 @@ def copiar(pacote, arquivos):
 copiar("pyodide", ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm",
                    "pyodide-lock.json", "python_stdlib.zip"])
 copyfile(ROOT / "scripts/licencas/pyodide-LICENSE", OUT / "pyodide/LICENSE")
-for angular in ("common", "core", "compiler"):
+for angular in ("common", "core", "compiler", "platform-browser"):
     copiar("@angular/" + angular, ["LICENSE"])
 copiar("tslib", ["LICENSE.txt", "CopyrightNotice.txt"])
 copiar("typescript", ["lib/typescript.js", "LICENSE.txt"])
 copiar("rxjs", ["dist/bundles/rxjs.umd.min.js", "LICENSE.txt"])
 copiar("codemirror", ["lib/codemirror.js", "lib/codemirror.css", "mode/python/python.js",
-                      "mode/javascript/javascript.js", "LICENSE"])
+                      "mode/javascript/javascript.js", "mode/xml/xml.js", "LICENSE"])
 for fonte, pesos in [("press-start-2p", [400]), ("jetbrains-mono", [400, 600])]:
     copiar("@fontsource/" + fonte, ["LICENSE"] + [
         f"files/{fonte}-latin-{peso}-normal.woff2" for peso in pesos

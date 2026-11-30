@@ -2,6 +2,7 @@
    O TypeScript é transpilado no navegador e roda com o RxJS de verdade. */
 (function () {
   const B = (window.BECO = window.BECO || {});
+  if (new URLSearchParams(location.search).get('revisao') !== 'rxjs') return;
   B.mundos = B.mundos || [];
   const ts = String.raw;
 

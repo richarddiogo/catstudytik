@@ -2,13 +2,14 @@
   "name": "beco-404",
   "private": true,
   "scripts": {
-    "postinstall": "python3 scripts/preparar_motores.py && python3 scripts/cartas_aplicacao.py && esbuild scripts/http-angular.js --bundle --minify --format=iife --global-name=BecoAngular --outfile=vendor/angular-http.js",
+    "postinstall": "python3 scripts/preparar_motores.py && python3 scripts/cartas_aplicacao.py && esbuild scripts/http-angular.js --bundle --minify --define:ngDevMode=false --format=iife --global-name=BecoAngular --outfile=vendor/angular-http.js",
     "test": "node tests/percurso.mjs"
   },
   "dependencies": {
     "@angular/common": "21.2.26",
     "@angular/compiler": "21.2.26",
     "@angular/core": "21.2.26",
+    "@angular/platform-browser": "21.2.26",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fontsource/press-start-2p": "5.3.0",
     "codemirror": "5.65.16",

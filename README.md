@@ -23,11 +23,10 @@ O progresso e o rascunho ficam no `localStorage` do navegador. O botão **Contin
 | --- | --- | --- | --- |
 | 1. O Dorminhoco | AWS Lambda em Python | `handler(event, context)` de verdade, no formato de evento 2.0 do HTTP API, rodando com Pyodide | 7 |
 | 2. O Porteiro | API Gateway | Tabela de rotas, CORS e authorizer em JSON, passada por um simulador | 4 |
-| 3. O Desconfiado | TypeScript e RxJS | Funções e Observables de verdade, com o RxJS oficial | 5 |
-| 4. A Vitrine | Angular e HttpClient | A chamada que envia o documento e o GET que acompanha o ID da pergunta | 2 |
-| 5. O Vigia | FastAPI no ECS, KB e LLM | Funções Python que ativam uma versão no SQLite e respondem com trechos da base publicada | 2 |
+| 3. A Vitrine | Angular | Liga o clique à função, envia um documento por POST, consulta pelo ID com GET e mostra o texto no template | 4 |
+| 4. O Vigia | FastAPI no ECS, KB e LLM | Funções Python que ativam uma versão no SQLite e respondem com trechos da base publicada | 2 |
 
-Na Vitrine, o HttpClient do Angular e o RxJS executam o código do editor com um transporte local. No Vigia, esse cliente envia os pedidos ao simulador do Gateway e das rotas FastAPI. Python e SQLite executam no navegador. A KB e o LLM são simulados com documentos conhecidos para a aluna conferir cada fonte. O cenário cobre aprovação, publicação pendente, consulta por ID e pergunta sem evidência. Cada visitante começa com uma base isolada.
+Nas fases de template, a prévia compila o HTML do editor com Angular. Clique no botão para ver a função chamada, o pedido HTTP e o resultado na tela. Os visitantes clicam no mesmo componente ao testar a solução. Na Vitrine, o HttpClient do Angular e o RxJS executam o código do editor com um transporte local. No Vigia, esse cliente envia os pedidos ao simulador do Gateway e das rotas FastAPI. Python e SQLite executam no navegador. A KB e o LLM são simulados com documentos conhecidos para a aluna conferir cada fonte. O cenário cobre aprovação, publicação pendente, consulta por ID e pergunta sem evidência. Cada visitante começa com uma base isolada.
 
 O código inicial de cada fase já vem quase pronto, com os pontos a mexer marcados como `TODO`. Cada fase tem cinco partes:
 
@@ -41,11 +40,13 @@ Quando o código quebra, a linha errada fica vermelha no editor com um recado em
 
 Nas fases de Python tem um **depurador** embaixo do editor. Enquanto o gato espera na porta, a linha que está rodando acende no editor, uma de cada vez, e o painel mostra três coisas: a **Entrada do Gateway** (o `event` com o pedido e o `context` da Lambda), o **Backend Python** (a linha em execução e os valores das variáveis) e a **Resposta do Gateway** (status e corpo HTTP enviados ao gato, seguidos do retorno original do Python). No primeiro gato ele mostra também o cold start: o arquivo sendo lido de cima a baixo antes do handler ser chamado. Marcando "parar em cada linha" a cena só anda no clique. Depois da cena, clicar num visitante mostra a execução dele, com um botão pra rever linha por linha.
 
+Na assinatura do handler, toque em `event` ou `context` para abrir o balão de valores. Antes de rodar, dá para consultar o pedido previsto. Durante a rodada, o balão acompanha o gato da vez. Depois, escolha outro gato em **Visitantes** para rever a chamada dele.
+
 A velocidade dos gatos na cena é escolhida ao lado do botão Rodar: lenta, normal ou rápida.
 
 ## Cartas (flashcards)
 
-No topo tem dois modos: **Jogo** e **Cartas**. São 47 perguntas das fases (14 de Lambda, 11 de Gateway, 14 de TypeScript/RxJS, 4 de Angular e 4 de ECS e IA). Os dois últimos conjuntos vêm de `cards/angular.md` e `cards/ecs.md`. `python3 scripts/cartas_aplicacao.py` valida os Markdown e gera o JSON e sua versão para o navegador em `vendor/`. Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
+No topo tem dois modos: **Jogo** e **Cartas**. São 33 perguntas no percurso principal (14 de Lambda, 11 de Gateway, 4 de Angular e 4 de ECS e IA). Os dois últimos conjuntos vêm de `cards/angular.md` e `cards/ecs.md`. `python3 scripts/cartas_aplicacao.py` valida os Markdown e gera o JSON e sua versão para o navegador em `vendor/`. Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
 
 ## Quando o Python não carrega
 
@@ -78,7 +79,8 @@ O teste começa com um perfil vazio, roda todos os códigos iniciais e soluçõe
 - `?livre` na URL destranca todas as fases e mostra o botão **Ver solução**.
 - No console do navegador, `await BECO.testarTudo()` roda a solução de cada fase (tem que passar em tudo) e o código inicial (tem que falhar em alguma coisa).
 - O turno 2 é um simulador simplificado. Os nomes `cors.allowOrigins`, `allowMethods` e `allowHeaders` são os da AWS; o formato `{"lambda": "...", "auth": "jwt"}` é só do jogo.
-- O turno 3 roda o TypeScript sem conferir tipos (a fase 1 avisa disso).
+- As cinco fases e as 14 cartas antigas de TypeScript/RxJS continuam disponíveis em [revisão complementar](https://richarddiogo.github.io/catstudytik/?revisao=rxjs&livre). Os recordes e rascunhos usam os mesmos IDs.
+- Nas fases de serviço Angular, o jogo transpila TypeScript sem conferir os tipos.
 - O depurador só existe no turno 1. O `context` é uma imitação com os campos mais comuns (`function_name`, `memory_limit_in_mb`, `aws_request_id`, `get_remaining_time_in_millis()`).
 
 ## Estrutura

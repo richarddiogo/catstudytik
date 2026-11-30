@@ -152,7 +152,10 @@ funcao = ROTAS.get(event["routeKey"])`,
       r: 'O authorizer ligado àquela rota. Rota sem authorizer é pública. A regra prática do jogo: ler é público, criar e apagar exigem crachá.',
     },
 
-    // ---------- Turno 3: TypeScript e RxJS ----------
+  ];
+  if (!B.mundos.some(mundo => mundo.id === 'rxjs')) return;
+  B.cartas.push(
+    // Revisão complementar de TypeScript e RxJS.
     {
       id: 't-interface', b: 'rxjs', fase: 'rxjs-1',
       p: 'No Glue Catalog a tabela tem colunas e tipos. O que faz esse papel no TypeScript?',
@@ -246,5 +249,5 @@ funcao = ROTAS.get(event["routeKey"])`,
       p: 'Pra que serve o <code>distinctUntilChanged()</code>?',
       r: 'Ele ignora um valor igual ao anterior. Se a busca recebe <code>fer</code> duas vezes seguidas, a segunda não vira outra chamada pra API.',
     },
-  ];
+  );
 })();

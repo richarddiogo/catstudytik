@@ -3,3 +3,7 @@ Original prompt: Ajustar o Beco 404 para uma aluna de dados aprender o fluxo do 
 A Vitrine e O Vigia ocupam os dois lugares existentes no mapa. O exercício final usa HttpClient, Python e SQLite com um transporte local e um provedor de IA simulado. Os testes de regressão estão em tests/percurso.mjs e o fluxo de publicação executa esses testes na distribuição.
 
 Verificado no navegador em perfil novo: todos os 20 códigos iniciais e soluções, as 20 vitórias em cada largura de tela, as 47 cartas e a recuperação de uma transferência interrompida. O teste também verifica o rascunho ao recarregar, as dicas automáticas e a leitura de todo o resultado do visitante.
+
+A assinatura do handler mostra os argumentos do visitante antes, durante e depois do teste. A trilha principal passa do Gateway a quatro exercícios de Angular. O primeiro e o último usam um template compilado e um botão de verdade, tanto na prévia quanto nos testes. A revisão de RxJS continua acessível com o progresso anterior.
+
+Testadas as 17 fases e 33 cartas da trilha principal, o clique que dispara o POST, o GET que muda o texto da tela e a troca entre o event e o context de Choli e Mona, com a execução automática. A revisão continua executando suas cinco fases e 14 cartas.

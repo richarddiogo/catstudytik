@@ -1,8 +1,8 @@
 # A tela dos gatos
 
-## angular-1-garcom | ponte | Choli clicou em Publicar. Quem leva o documento até o Python?
-O componente chama o serviço Angular. O HttpClient envia o POST ao Gateway, que faz o papel do garçom e encaminha o pedido à rota Python.
-- Pedido | POST /docs/arquivos
+## angular-clique-botao | ponte | Choli clicou em Publicar. Como o Angular sabe qual função chamar?
+O template liga o evento do botão a enviar(). Essa função chama o HttpClient, que faz o POST ao Gateway.
+- Template | <button (click)="enviar()">Publicar</button>
 
 ## angular-1-corpo | armadilha | Duas gatas usam a mesma rota. Como o Python sabe qual documento cada uma escolheu?
 O corpo do POST leva os dados escolhidos na tela. Confira o corpo além do método e do caminho.
@@ -12,6 +12,6 @@ O corpo do POST leva os dados escolhidos na tela. Confira o corpo além do méto
 A API aceitou a pergunta para processamento. Assim como no início de um job do Glue, a tela guarda o ID para acompanhar o resultado.
 - Recibo | {"id":"19"}
 
-## angular-2-polling | boss | O GET ainda diz “processando”. Qual pedido a tela repete?
-Ela consulta o mesmo ID após um intervalo. Quando o GET traz a resposta pronta, a tela mostra o texto e as fontes e encerra as consultas.
-- Consulta | GET /agente/perguntas/19
+## angular-tela-resposta | boss | O GET já trouxe a resposta. Como o texto aparece ao lado do botão?
+A função consultar() recebe o resultado no subscribe e guarda resposta.texto em mensagem. O template exibe o valor entre chaves duplas.
+- Tela | <output>{{ mensagem }}</output>

@@ -44,7 +44,8 @@ async function testarPercurso(celular) {
     const fases = await page.evaluate(() => BECO.mundos.flatMap(m => m.niveis.map(n => ({
       id: n.id, solucao: n.solucao, visitantes: n.visitantes.length,
     }))));
-    assert.deepEqual(fases.slice(-4).map(n => n.id), ['angular-1', 'angular-2', 'ecs-1', 'ecs-2']);
+    assert.deepEqual(fases.slice(-6).map(n => n.id), ['angular-clique', 'angular-1', 'angular-2', 'angular-tela', 'ecs-1', 'ecs-2']);
+    assert.ok(!fases.some(n => n.id.startsWith('rxjs-')));
     assert.equal(await page.locator('.no:not(:disabled)').count(), 1);
     if (!celular) {
       const testes = await page.evaluate(() => BECO.testarTudo());
@@ -58,12 +59,40 @@ async function testarPercurso(celular) {
     await page.locator('[data-aba="visitantes"]').click();
     assert.deepEqual(await page.locator('.vis-nome').allTextContents(), ['Choli', 'Mona', 'Fuligem', 'Ferrugem', 'Surpresa']);
     await abaCodigo(page, celular);
+    const balao = page.locator('.args-balao');
+    await balao.locator('[data-arg="event"]').click();
+    assert.match(await balao.locator('.args-campos').innerText(), /GET[\s\S]*\/cardapio/);
+    await balao.locator('summary').click();
+    assert.equal(JSON.parse(await balao.locator('pre').innerText()).rawPath, '/cardapio');
+    await balao.locator('[data-arg="context"]').click();
+    assert.match(await balao.locator('.args-campos').innerText(), /Ao rodar/);
+    await balao.locator('[data-arg="context"]').click();
     await page.selectOption('#velocidade', 'rapido');
     for (const [i, fase] of fases.entries()) {
       assert.equal(await page.evaluate(() => JSON.parse(render_game_to_text()).fase), fase.id);
       await abaCodigo(page, celular);
-      await editar(page, fase.solucao);
+      if (fase.id === 'angular-clique' || fase.id === 'angular-tela') {
+        const previa = page.locator('#previa-angular');
+        const botao = previa.getByRole('button');
+        await botao.click();
+        const inicial = await previa.locator('output').innerText();
+        assert.equal(inicial, fase.id === 'angular-clique' ? 'Rascunho salvo' : '7');
+        await editar(page, fase.solucao);
+        await botao.waitFor();
+        assert.equal(await previa.locator('.previa-rede').innerText(), 'Nenhum pedido enviado');
+        await botao.click();
+        const rede = await previa.locator('.previa-rede').innerText();
+        assert.equal(rede, fase.id === 'angular-clique' ? 'enviar() → POST /docs/arquivos' : 'consultar() → GET /agente/perguntas/7');
+        assert.equal(await previa.locator('output').innerText(), fase.id === 'angular-clique' ? 'Publicado · Manual' : 'O beco abre às 22h.');
+        if (fase.id === 'angular-clique') await foto(page, nome + '-clique');
+      } else {
+        await editar(page, fase.solucao);
+      }
       await page.click('#rodar');
+      if (i === 0) {
+        await page.waitForFunction(() => document.querySelector('.args-resumo')?.textContent.startsWith('Choli ·'));
+        assert.equal(await page.locator('#dep-parar').isChecked(), false);
+      }
       await page.locator('.modal .caixa-relatorio').waitFor({ timeout: 120000 });
       assert.equal(await page.locator('#placar').textContent(), fase.visitantes + '/' + fase.visitantes, nome + ' ' + fase.id);
       if (i === 0) {
@@ -72,6 +101,22 @@ async function testarPercurso(celular) {
         await page.locator('.vis-linha').first().click();
         await abaCodigo(page, celular);
         assert.match(await page.locator('#depurador').innerText(), /HTTP 200/);
+        await page.locator('#editor .arg-context').first().click();
+        assert.match(await balao.locator('.args-campos').innerText(), /beco-404[\s\S]*128 MB/);
+        await foto(page, nome + '-context');
+        await balao.locator('summary').click();
+        const ctx = JSON.parse(await balao.locator('pre').innerText());
+        assert.equal(ctx.function_name, 'beco-404');
+        assert.match(ctx.aws_request_id, /000001$/);
+        await page.locator('[data-aba="visitantes"]').click();
+        await page.locator('.vis-linha').nth(1).click();
+        await abaCodigo(page, celular);
+        assert.match(JSON.parse(await balao.locator('pre').innerText()).aws_request_id, /000002$/);
+        await balao.locator('[data-arg="event"]').click();
+        assert.match(await balao.locator('.args-campos').innerText(), /GET[\s\S]*\/pedido/);
+        await foto(page, nome + '-event');
+        await balao.locator('summary').click();
+        assert.equal(JSON.parse(await balao.locator('pre').innerText()).rawPath, '/pedido');
         // Sai, recarrega e avança pelo mapa como alguém que voltou no dia seguinte.
         await page.click('#voltar');
         await page.reload();
@@ -195,8 +240,35 @@ async function testarDepurador() {
   }
 }
 
+async function testarRevisaoAnterior() {
+  const page = await browser.newPage();
+  try {
+    await page.goto(url);
+    await page.evaluate(() => {
+      const feito = { estrelas: 3, tentativas: 1, dicas: 0, codigo: '// rascunho antigo' };
+      localStorage.setItem('beco404:v1', JSON.stringify({ niveis: { 'rxjs-5': feito, 'angular-2': feito } }));
+    });
+    await page.reload();
+    assert.ok(await page.locator('.no[title="Choli envia o manual"]').isEnabled());
+    assert.ok(await page.locator('.no[title="Publicar só quando estiver pronto"]').isEnabled());
+    const revisao = new URL(url);
+    revisao.searchParams.set('revisao', 'rxjs');
+    await page.goto(revisao.href);
+    const problemas = await page.evaluate(async () => {
+      const mundo = BECO.mundos.find(m => m.id === 'rxjs');
+      if (mundo?.niveis.length !== 5 || BECO.cartas.filter(c => c.b === 'rxjs').length !== 14) return ['Revisão incompleta'];
+      return (await BECO.testarTudo()).filter(t => !t.solucaoPassa || !t.inicialFalha || t.problema);
+    });
+    assert.deepEqual(problemas, []);
+    assert.match(await page.evaluate(() => localStorage.getItem('beco404:v1')), /rascunho antigo/);
+  } finally {
+    await page.close();
+  }
+}
+
+
 try {
-  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarRecuperacao(), testarDepurador()]);
+  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarRecuperacao(), testarDepurador(), testarRevisaoAnterior()]);
   for (const r of resultados) if (r.status === 'rejected') console.error(r.reason);
   assert.ok(resultados.every(r => r.status === 'fulfilled'), 'Algum percurso falhou.');
 } finally {

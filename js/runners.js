@@ -9,7 +9,7 @@
     pyodide: new URL('vendor/pyodide/', document.baseURI).href,
     ts: 'vendor/typescript/lib/typescript.js',
     rxjs: 'vendor/rxjs/dist/bundles/rxjs.umd.min.js',
-    angular: 'vendor/angular-http.js',
+    angular: 'vendor/angular-http.js?v=33',
   };
 
   const carregados = {};
@@ -281,12 +281,7 @@ def __beco_invocar(event_json):
     event = json.loads(event_json)
     __beco_pedidos += 1
     context = LambdaContext(__beco_pedidos)
-    ctx = {
-        "function_name": context.function_name,
-        "memory_limit_in_mb": context.memory_limit_in_mb,
-        "aws_request_id": context.aws_request_id,
-        "get_remaining_time_in_millis()": context.get_remaining_time_in_millis(),
-    }
+    ctx = {**vars(context), "get_remaining_time_in_millis()": context.get_remaining_time_in_millis()}
     passos = []
     buf = io.StringIO()
     antigo = sys.stdout
@@ -554,6 +549,33 @@ def __beco_invocar(event_json):
     return { resultados };
   }
 
+  async function rodarTemplate(codigo, nivel) {
+    await B.aquecer('template');
+    const resultados = [];
+    for (const v of nivel.visitantes) {
+      const host = document.createElement('div');
+      let tela;
+      try {
+        tela = await BecoAngular.montarBotao(host, codigo, v);
+        const botao = host.querySelector('button');
+        if (!botao) throw new Error('Inclua o botão que o gato pode clicar.');
+        const antes = tela.pedidos.length;
+        botao.click();
+        tela.atualizar();
+        const mensagem = host.querySelector('output')?.textContent.trim();
+        const ok = antes === 0 && igual(tela.pedidos, [v.espera.pedido]) && mensagem === v.espera.texto;
+        const percurso = tela.pedidos.map(p => p.metodo + ' ' + p.rota);
+        resultados.push({ ok, rotulo: ok ? 'ok' : 'revisar', recebido: mensagem, percurso,
+          detalhe: ok ? null : 'Ao clicar, esperava ' + v.resumo + '. A tela mostrou ' + mostra(mensagem) + '.' });
+      } catch (e) {
+        resultados.push({ ok: false, rotulo: 'erro', detalhe: 'Confira o botão e o nome da função no template. ' + e.message });
+      } finally {
+        tela?.destruir();
+      }
+    }
+    return { resultados };
+  }
+
   let laboratorio;
   function carregarLaboratorio() {
     if (!laboratorio) laboratorio = (async () => {
@@ -643,6 +665,7 @@ def __beco_invocar(event_json):
   }
 
   B.rodar = function (codigo, nivel) {
+    if (nivel.tipo === 'template') return rodarTemplate(codigo, nivel);
     if (nivel.tipo === 'python') return rodarPython(codigo, nivel);
     if (nivel.tipo === 'ecs') return rodarServico(codigo, nivel);
     if (nivel.tipo === 'gateway') return rodarGateway(codigo, nivel);
@@ -651,6 +674,7 @@ def __beco_invocar(event_json):
   B.explicarErro = diagnosticar;
   B.aquecer = function (tipo) {
     if (tipo === 'python') return carregarPython();
+    if (tipo === 'template') return carregarScript(MOTOR.angular);
     if (tipo === 'ecs') return carregarLaboratorio();
     if (tipo === 'angular') return Promise.all([B.aquecer('ts'), carregarScript(MOTOR.angular)]);
     if (tipo === 'ts') return Promise.all([carregarScript(MOTOR.ts), carregarScript(MOTOR.rxjs)]);

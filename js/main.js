@@ -16,10 +16,19 @@
   ];
 
   // ---------- estado ----------
-  let estado = { niveis: {}, rapido: false };
+  let estado = { niveis: {}, rapido: false, versaoTrilha: 2 };
   try {
     const salvo = JSON.parse(localStorage.getItem(CHAVE));
-    if (salvo && salvo.niveis) estado = salvo;
+    if (salvo && salvo.niveis) {
+      estado = salvo;
+      if (!estado.versaoTrilha) {
+        estado.versaoTrilha = 2;
+        estado.liberadosAnteriores = [];
+        if (salvo.niveis['rxjs-5']?.estrelas) estado.liberadosAnteriores.push('angular-1');
+        if (salvo.niveis['angular-2']?.estrelas) estado.liberadosAnteriores.push('ecs-1');
+        salvar();
+      }
+    }
   } catch (e) {}
   function salvar() {
     try {
@@ -37,7 +46,8 @@
     return dados(nivel.id).estrelas > 0;
   }
   function liberado(mi, ni) {
-    if (LIVRE) return true;
+    const nivel = B.mundos[mi].niveis[ni];
+    if (LIVRE || feito(nivel) || estado.liberadosAnteriores?.includes(nivel.id)) return true;
     if (ni > 0) return feito(B.mundos[mi].niveis[ni - 1]);
     if (mi === 0) return true;
     return B.mundos[mi - 1].niveis.every(feito);
@@ -212,7 +222,7 @@
     const b = $('.aviso-botao', a);
     if (b) b.addEventListener('click', rodar);
   }
-  const NOME_MOTOR = { python: 'o Python', ts: 'o TypeScript', angular: 'o Angular', ecs: 'o laboratório Python' };
+  const NOME_MOTOR = { python: 'o Python', ts: 'o TypeScript', angular: 'o Angular', template: 'o Angular', ecs: 'o laboratório Python' };
 
   /* ---------- quando não passa: o gatinho explodindo ----------
      Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
@@ -519,10 +529,10 @@
   let passoAPasso = false; // aba "Por dentro": a cena para a cada mudança e espera um clique
   let atual = null; // { mi, ni, mundo, nivel, editor, cena, resultados, mostrados, revelado, rodando, aba, aberto }
 
-  function criarEditor(el, mundo, valor) {
+  function criarEditor(el, mundo, valor, nivel) {
     const recuo = mundo.linguagem === 'python' ? 4 : 2;
     if (window.CodeMirror) {
-      const modo = mundo.linguagem === 'python' ? 'python' : mundo.linguagem === 'json' ? { name: 'javascript', json: true } : 'text/typescript';
+      const modo = nivel.tipo === 'template' ? { name: 'xml', htmlMode: true } : mundo.linguagem === 'python' ? 'python' : mundo.linguagem === 'json' ? { name: 'javascript', json: true } : 'text/typescript';
       const cm = window.CodeMirror(el, {
         value: valor,
         mode: modo,
@@ -592,7 +602,8 @@
         guardarCodigo();
       });
       setTimeout(() => cm.refresh(), 0);
-      return { ler: () => cm.getValue(), escrever: (v) => cm.setValue(v), focar: () => cm.focus(), marcar, desmarcar, apontar, desapontar, ajustar: () => cm.refresh() };
+      const argumentos = nivel.tipo === 'python' ? B.anotarArgumentos(el, cm) : null;
+      return { argumentos, ler: () => cm.getValue(), escrever: (v) => cm.setValue(v), focar: () => cm.focus(), marcar, desmarcar, apontar, desapontar, ajustar: () => cm.refresh() };
     }
     const ta = document.createElement('textarea');
     ta.className = 'editor-simples';
@@ -600,11 +611,13 @@
     ta.value = valor;
     ta.addEventListener('input', () => guardarCodigo());
     el.appendChild(ta);
-    return { ler: () => ta.value, escrever: (v) => (ta.value = v), focar: () => ta.focus(), marcar: () => {}, desmarcar: () => {}, apontar: () => {}, desapontar: () => {}, ajustar: () => {} };
+    const argumentos = nivel.tipo === 'python' ? B.anotarArgumentos(el, null) : null;
+    return { argumentos, ler: () => ta.value, escrever: (v) => (ta.value = v), focar: () => ta.focus(), marcar: () => {}, desmarcar: () => {}, apontar: () => {}, desapontar: () => {}, ajustar: () => {} };
   }
 
   let relogio = null;
   function guardarCodigo() {
+    atual?.previa?.atualizar();
     clearTimeout(relogio);
     relogio = setTimeout(salvarRascunho, 400);
   }
@@ -616,9 +629,60 @@
   }
   window.addEventListener('pagehide', salvarRascunho);
 
+  function previaAngular(editor, nivel) {
+    const painel = $('#previa-angular');
+    if (!painel) return;
+    const suporte = painel.querySelector('.previa-controle');
+    const rede = painel.querySelector('.previa-rede');
+    let tela;
+    let timer;
+    let versao = 0;
+    function descartar() {
+      versao++;
+      clearTimeout(timer);
+      tela?.destruir();
+      tela = null;
+    }
+    async function montar(vez, codigo) {
+      const host = document.createElement('div');
+      try {
+        await B.aquecer(nivel.tipo);
+        if (vez !== versao) return;
+        const nova = await BecoAngular.montarBotao(host, codigo, nivel.visitantes[0]);
+        if (vez !== versao) return nova.destruir();
+        tela = nova;
+        suporte.replaceChildren(host);
+        rede.textContent = 'Nenhum pedido enviado';
+      } catch (erro) {
+        if (vez === versao) rede.textContent = 'Confira o template · ' + erro.message;
+      }
+    }
+    function atualizar() {
+      descartar();
+      suporte.replaceChildren();
+      rede.textContent = 'Preparando a prévia…';
+      const vez = versao;
+      timer = setTimeout(() => montar(vez, editor.ler()), 180);
+    }
+    painel.addEventListener('click', e => {
+      if (!tela || !e.target.closest('button')) return;
+      try {
+        tela.atualizar();
+        const pedido = tela.pedidos.at(-1);
+        const caminho = pedido ? pedido.metodo + ' ' + pedido.rota : 'Nenhum pedido enviado';
+        rede.textContent = tela.acao ? tela.acao + ' → ' + caminho : caminho;
+      } catch (erro) {
+        rede.textContent = 'Confira a função do botão · ' + erro.message;
+      }
+    });
+    atualizar();
+    return { atualizar, descartar };
+  }
+
   function sairDaFase() {
     if (!atual) return;
     salvarRascunho();
+    atual.previa?.descartar();
     atual.cena.limpar();
     soltarLinha();
     cancelAnimationFrame(atual.cena.raf);
@@ -643,13 +707,15 @@
       '<div class="abas"><button class="aba" data-aba="missao">Missão</button><button class="aba aba-codigo" data-aba="codigo">Código</button><button class="aba" data-aba="visitantes">Visitantes <span id="placar"></span></button>' +
       '<button class="aba aba-dentro" data-aba="dentro" title="Mostra as tags HTML da cena e o JavaScript mexendo nelas">&lt;/&gt; Por dentro</button></div>' +
       '<div class="painel" id="painel"></div></section>' +
-      '<section class="col-dir"><div class="barra-editor"><span class="arquivo">' + esc(mundo.arquivo) + '</span><span class="espaco"></span>' +
+      '<section class="col-dir"><div class="barra-editor"><span class="arquivo">' + esc(nivel.arquivo || mundo.arquivo) + '</span><span class="espaco"></span>' +
       '<button class="btn btn-fantasma" id="dica">Dica</button><button class="btn btn-fantasma" id="reiniciar">Reiniciar</button>' +
       '<button class="btn btn-fantasma oculto" id="solucao">Ver solução</button>' +
       '<label class="rapido" title="Velocidade dos gatos na cena">velocidade <select id="velocidade"><option value="lento">lenta</option><option value="normal">normal</option><option value="rapido">rápida</option></select></label>' +
       '<button class="btn btn-rodar" id="rodar">▶ Rodar <span class="atalho"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></button></div>' +
       '<div id="dica-editor" class="dica-editor" role="status" aria-live="polite"></div>' +
-      '<div id="editor"></div>' + (nivel.tipo === 'python' ? htmlDepurador() : '') + '</section></div>';
+      '<div id="editor"></div>' +
+      (nivel.tipo === 'template' ? '<div id="previa-angular"><span class="rotulo">PRÉVIA · CHOLI</span><div class="previa-controle"></div><span class="previa-rede" role="status"></span></div>' : '') +
+      (nivel.tipo === 'python' ? htmlDepurador() : '') + '</section></div>';
 
     atual = { mi, ni, mundo, nivel, resultados: null, mostrados: 0, revelado: false, rodando: false, aba: 'missao', aberto: -1, erroGeral: null, logJs: [], htmlAntes: [] };
     atual.cena = new B.Cena($('#cena'), $('#sobre'));
@@ -665,7 +731,8 @@
       if (atual === sessaoCena) marcarPausa(pausada);
     };
     atual.cena.definirMundo(mundo.mascote);
-    atual.editor = criarEditor($('#editor'), mundo, d.codigo !== undefined ? d.codigo : nivel.inicial);
+    atual.editor = criarEditor($('#editor'), mundo, d.codigo !== undefined ? d.codigo : nivel.inicial, nivel);
+    atual.previa = previaAngular(atual.editor, nivel);
     ligarDepurador();
 
     $('#voltar').addEventListener('click', mostrarMapa);
@@ -987,6 +1054,8 @@
   // Depois da cena: mostra, parado, o que entrou e saiu pra um visitante.
   function mostrarExec(i) {
     if (!$('#depurador')) return;
+    atual.depVez++;
+    soltarLinha();
     const exec = atual.resultados[i].exec;
     atual.dep = { i, passos: exec.rastro, k: exec.rastro.length - 1, parado: true };
     pintarDepurador();
@@ -1113,9 +1182,20 @@
     return h;
   }
 
+  function argumentosDoVisitante() {
+    const dep = atual.dep;
+    if (dep && dep.carga) return { carga: true };
+    const i = dep ? dep.i : Math.max(0, atual.aberto);
+    const visitante = atual.nivel.visitantes[i];
+    const vis = !dep && visitante.oculto && !atual.revelado ? atual.nivel.visitantes.find(v => !v.oculto) : visitante;
+    const exec = dep && atual.resultados[dep.i].exec;
+    return { nome: vis.nome, event: exec ? exec.event : vis.event, context: exec?.context, executado: !!exec };
+  }
+
   function pintarDepurador() {
     if (!$('#depurador')) return;
     const dep = atual.dep;
+    atual.editor.argumentos(argumentosDoVisitante());
     if (!dep) {
       $('#dep-quem').textContent = 'aperte Rodar';
       $('#dep-entrou').innerHTML = '<p class="dep-vazio">Aqui vai aparecer o <code>event</code> que o Gateway envia ao Python, junto com o <code>context</code> da Lambda.</p>';
@@ -1212,6 +1292,7 @@
         atual.aberto = atual.aberto === i ? -1 : i;
         painelVisitantes();
         if (atual.aberto === i && !atual.rodando && atual.resultados && atual.resultados[i] && atual.resultados[i].exec) mostrarExec(i);
+        else if (!atual.rodando) pintarDepurador();
       })
     );
   }
@@ -1259,6 +1340,8 @@
     salvar();
     atual.editor.escrever(atual.nivel.inicial);
     atual.resultados = null;
+    atual.aberto = -1;
+    atual.revelado = false;
     atual.erroGeral = null;
     atual.quebra = null;
     atual.editor.desmarcar();

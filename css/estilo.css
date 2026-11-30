@@ -310,7 +310,7 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 /* ---------- cartas (flashcards) ---------- */
 .cartas-tela { max-width: 720px; margin: 0 auto; padding: 26px 20px 60px; display: grid; gap: 16px; }
 #cartas-topo { display: grid; gap: 14px; }
-.baralhos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.baralhos { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 8px; }
 .baralho { font: inherit; text-align: left; background: var(--painel); border: 1px solid var(--borda); border-radius: 10px; padding: 9px 11px; color: var(--texto); cursor: pointer; display: grid; gap: 5px; min-width: 0; }
 .baralho:hover { border-color: #5a5180; }
 .baralho.ativo { border-color: var(--ambar); background: #221d2c; }
@@ -428,7 +428,7 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
   .cartas-tela { flex: 1; min-height: 0; width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
   .cartas-tela .intro { display: none; }
   #cartas-topo { flex: none; gap: 8px; }
-  .baralhos { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .baralhos { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .baralho { padding: 8px 6px 7px; gap: 3px; text-align: center; border-radius: 9px; }
   .baralho-nome { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .baralho-conta { font-size: 11px; }
@@ -488,3 +488,23 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 .aviso-pontos i:nth-child(3) { animation-delay: .3s; }
 @keyframes aviso-pula { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-6px); opacity: 1; } }
 @media (max-width: 880px) { .aviso-texto { font-size: 12px; } .aviso-titulo { font-size: 10px; } }
+
+.arg-token { text-decoration: underline dotted #a68abb; text-underline-offset: 3px; cursor: help; }
+.args-balao { position: relative; width: fit-content; max-width: calc(100% - 12px); box-sizing: border-box; margin: 4px 4px 6px; padding: 3px 6px; color: var(--suave); background: #232033; border: 1px solid #514565; border-radius: 7px; font: 12px/1.4 var(--mono); white-space: normal; }
+.args-balao::before { content: ''; position: absolute; top: -4px; left: 32px; width: 6px; height: 6px; background: #232033; border: solid #514565; border-width: 1px 0 0 1px; transform: rotate(45deg); }
+.args-linha { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.args-linha button { font: inherit; color: #d7c7ef; background: transparent; border: 0; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.args-linha button:hover, .args-linha button[aria-expanded="true"] { background: #433554; color: white; }
+.args-resumo { padding-left: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.args-detalhe { border-top: 1px solid #514565; margin: 3px 0; padding: 5px 3px 0; }
+.args-detalhe strong { font: 600 12px/1.5 system-ui, sans-serif; color: var(--ambar); }
+.args-detalhe pre { margin: 3px 0 0; padding: 4px; max-height: min(22vh, 145px); overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#previa-angular { flex: none; max-height: 35%; overflow: auto; background: var(--painel); border-top: 1px solid var(--borda); padding: 10px 14px; }
+.previa-controle > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; }
+.previa-controle button { font: inherit; font-weight: 600; background: var(--ambar); color: #211724; border: 0; border-radius: 5px; padding: 6px 12px; cursor: pointer; }
+.previa-rede { color: var(--suave); font: 12px var(--mono); }
+.args-campos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; align-items: baseline; font: 12px/1.4 system-ui, sans-serif; }
+.args-campos code { font: 12px/1.4 var(--mono); padding: 0; background: none; color: var(--texto); overflow-wrap: anywhere; }
+.args-campos:not(:has(code)) { display: block; }
+.args-detalhe summary { cursor: pointer; padding: 3px 0 1px; color: #d7c7ef; }
