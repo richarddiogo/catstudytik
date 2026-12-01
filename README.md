@@ -2,7 +2,7 @@
 
 Jogo de navegador pra quem já trabalha com dados (SQL, Python, Glue, S3) e quer aprender a parte de aplicação: Lambda em Python, API Gateway, Angular e uma API Python no ECS que publica e consulta documentos.
 
-Você é a plantonista nova de um beco onde cada gato que chega na porta é uma requisição. Você escreve o código, aperta **Rodar** e vê quem entra e quem fica do lado de fora. O código é de verdade e roda no próprio navegador.
+Você é a plantonista nova de um beco onde cada gato que chega na porta é uma requisição. Você escreve o código, aperta **Rodar** e vê quem entra e quem fica do lado de fora. O editor usa o código que você digitou para calcular cada resposta. As fases de Lambda e ECS simulam os comandos de Python usados na trilha.
 
 ## Como jogar
 
@@ -21,12 +21,12 @@ O progresso e o rascunho ficam no `localStorage` do navegador. O botão **Contin
 
 | Turno | Assunto | O que ela escreve | Fases |
 | --- | --- | --- | --- |
-| 1. O Dorminhoco | AWS Lambda em Python | `handler(event, context)` de verdade, no formato de evento 2.0 do HTTP API, rodando com Pyodide | 7 |
+| 1. O Dorminhoco | AWS Lambda em Python | `handler(event, context)` com evento 2.0 do HTTP API, depurador e resposta HTTP | 7 |
 | 2. O Porteiro | API Gateway | Tabela de rotas, CORS e authorizer em JSON, passada por um simulador | 4 |
 | 3. A Vitrine | Angular | Liga o clique à função, envia um documento por POST, consulta pelo ID com GET e mostra o texto no template | 4 |
 | 4. O Vigia | FastAPI no ECS, KB e LLM | Funções Python que ativam uma versão no SQLite e respondem com trechos da base publicada | 2 |
 
-Nas fases de template, a prévia compila o HTML do editor com Angular. Clique no botão para ver a função chamada, o pedido HTTP e o resultado na tela. Os visitantes clicam no mesmo componente ao testar a solução. Na Vitrine, o HttpClient do Angular e o RxJS executam o código do editor com um transporte local. No Vigia, esse cliente envia os pedidos ao simulador do Gateway e das rotas FastAPI. Python e SQLite executam no navegador. A KB e o LLM são simulados com documentos conhecidos para a aluna conferir cada fonte. O cenário cobre aprovação, publicação pendente, consulta por ID e pergunta sem evidência. Cada visitante começa com uma base isolada.
+Nas fases de template, a prévia compila o HTML do editor com Angular. Clique no botão para ver a função chamada, o pedido HTTP e o resultado na tela. Os visitantes clicam no mesmo componente ao testar a solução. Na Vitrine, o HttpClient do Angular e o RxJS executam o código do editor com um transporte local. No Vigia, esse cliente envia os pedidos ao simulador do Gateway e das rotas FastAPI. O jogo simula o código do serviço e mantém a configuração de cada visitante em memória. A KB e o LLM são simulados com documentos conhecidos para a aluna conferir cada fonte. O cenário cobre aprovação, publicação pendente, consulta por ID e pergunta sem evidência. Cada visitante começa com uma base isolada.
 
 O código inicial de cada fase já vem quase pronto, com os pontos a mexer marcados como `TODO`. Cada fase tem cinco partes:
 
@@ -48,9 +48,11 @@ A velocidade dos gatos na cena é escolhida ao lado do botão Rodar: lenta, norm
 
 No topo tem dois modos: **Jogo** e **Cartas**. São 33 perguntas no percurso principal (14 de Lambda, 11 de Gateway, 4 de Angular e 4 de ECS e IA). Os dois últimos conjuntos vêm de `cards/angular.md` e `cards/ecs.md`. `python3 scripts/cartas_aplicacao.py` valida os Markdown e gera o JSON e sua versão para o navegador em `vendor/`. Ela responde de cabeça, vira a carta e marca **Errei**, **Quase** ou **Sabia**. Cada rodada tem até 10 cartas, começando pelas que ela menos sabe; a que errou volta no fim da mesma rodada. Cada carta guarda uma memória de 0 a 3, e o baralho mostra quantas estão firmes (2 ou mais). Dá pra filtrar por turno e por "só fases que eu já passei", e a resposta tem um atalho pra abrir a fase no jogo. No teclado: espaço vira, 1, 2 e 3 dão a nota. O endereço `#cartas` abre direto nelas.
 
-## Quando o Python não carrega
+## Execução dos exercícios
 
-O Python (Pyodide) e o TypeScript são carregados do próprio site na primeira vez, e são arquivos grandes: no celular pode levar quase um minuto. Enquanto isso, a própria cena mostra "Acordando o Python…" (antes o recado ficava no painel, que no celular some atrás da aba Código, e parecia que os gatos tinham sumido). Se o download falhar, ou passar de 90 segundos, a cena avisa que não é erro no código e mostra um botão **Tentar de novo**; essa tentativa não conta para as estrelas e o gatinho explodindo não aparece.
+No endereço normal do jogo, **Rodar** inicia a caminhada do primeiro visitante e calcula a resposta a partir do código do editor. O simulador em JavaScript lê a sintaxe dos exercícios, incluindo funções, dicionários, filtros, laços e o módulo JSON. O depurador acompanha os valores e as linhas desse código. As 17 fases funcionam sem baixar Python ou WebAssembly.
+
+Para experimentar bibliotecas e recursos de Python além dos exemplos, use o parâmetro opcional `?python=completo`. Só nesse modo **Rodar** em Lambda ou ECS carrega Pyodide do próprio site. O ECS então usa SQLite em memória. Ambos os modos usam os mesmos rascunhos e o mesmo progresso. Uma falha de carregamento permite repetir a rodada e preserva as tentativas.
 
 ## Parabéns com o jacaré
 

@@ -2,7 +2,7 @@
   "name": "beco-404",
   "private": true,
   "scripts": {
-    "postinstall": "python3 scripts/preparar_motores.py && python3 scripts/cartas_aplicacao.py && esbuild scripts/http-angular.js --bundle --minify --define:ngDevMode=false --format=iife --global-name=BecoAngular --outfile=vendor/angular-http.js",
+    "postinstall": "python3 scripts/preparar_motores.py && python3 scripts/cartas_aplicacao.py && esbuild scripts/http-angular.js --bundle --minify --define:ngDevMode=false --format=iife --global-name=BecoAngular --outfile=vendor/angular-http.js && esbuild scripts/simulacao.js --bundle --minify --format=iife --global-name=BecoSimulacao --outfile=vendor/simulacao.js",
     "test": "node tests/percurso.mjs"
   },
   "dependencies": {
@@ -12,6 +12,7 @@
     "@angular/platform-browser": "21.2.26",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fontsource/press-start-2p": "5.3.0",
+    "@lezer/python": "1.1.20",
     "codemirror": "5.65.16",
     "pyodide": "0.26.4",
     "rxjs": "7.8.1",

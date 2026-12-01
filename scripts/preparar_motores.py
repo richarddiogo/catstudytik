@@ -20,6 +20,8 @@ def copiar(pacote, arquivos):
 copiar("pyodide", ["pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm",
                    "pyodide-lock.json", "python_stdlib.zip"])
 copyfile(ROOT / "scripts/licencas/pyodide-LICENSE", OUT / "pyodide/LICENSE")
+for pacote in ("common", "lr", "highlight", "python"):
+    copiar("@lezer/" + pacote, ["LICENSE"])
 for angular in ("common", "core", "compiler", "platform-browser"):
     copiar("@angular/" + angular, ["LICENSE"])
 copiar("tslib", ["LICENSE.txt", "CopyrightNotice.txt"])

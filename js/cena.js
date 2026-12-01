@@ -461,31 +461,38 @@
     return !!this._seguir;
   };
 
+  Cena.prototype.receberVisitante = async function (vis, i, v, rodada = this.rodada) {
+    const y = CHAO - sprite('anda1', vis.pelo).height - (vis.pelo === 'felix' ? 2 : 0);
+    const g = (this.gato = { x: -24, y, pelo: vis.pelo, alfa: 1, andando: true, viradoEsq: false, treme: false });
+    this.lampada = 'apagada';
+    this.balaoPorta.classList.add('oculto');
+    this.balaoPedido.classList.add('oculto');
+    this.diz('gato = { pelo: "' + vis.pelo + '", x: -24, y: ' + y + ' }', 'visitante ' + (i + 1) + ' nasce fora da tela');
+    this.diz('ctx.drawImage(gato, gato.x, gato.y)', 'repetido a cada quadro, com x crescendo: é isso que faz ele andar');
+    await this.animar(520 * v, (p) => (g.x = -24 + (PARADA_X + 24) * p), rodada);
+    if (rodada !== this.rodada) return;
+    g.andando = false;
+    this.balaoPedido.textContent = vis.pedido;
+    this.balaoPedido.classList.remove('oculto');
+    this.lampada = 'espera';
+    this.diz('balaoPedido.textContent = ' + JSON.stringify(vis.pedido), 'troca o texto de dentro da tag');
+    this.diz('balaoPedido.classList.remove("oculto")', 'tira a classe que escondia a tag: ela aparece');
+    return g;
+  };
+
   /* Toca a fila de visitantes. aoResolver(i) é chamado quando o gato i recebe a resposta.
      aoAcordar(vivo) e aoExecutar(i, vivo) são opcionais e a cena espera eles terminarem. */
   Cena.prototype.tocar = async function (visitantes, resultados, opcoes) {
-    this.limpar();
+    if (!opcoes.primeiraChegada) this.limpar();
     const rodada = this.rodada;
     const v = opcoes.ritmo || (opcoes.rapido ? 0.22 : 1);
     const vivo = () => rodada === this.rodada;
     for (let i = 0; i < visitantes.length && vivo(); i++) {
       const vis = visitantes[i];
       const res = resultados[i];
-      const y = CHAO - sprite('anda1', vis.pelo).height - (vis.pelo === 'felix' ? 2 : 0);
-      const g = (this.gato = { x: -24, y, pelo: vis.pelo, alfa: 1, andando: true, viradoEsq: false, treme: false });
-      this.lampada = 'apagada';
-      this.balaoPorta.classList.add('oculto');
-      this.balaoPedido.classList.add('oculto');
-      this.diz('gato = { pelo: "' + vis.pelo + '", x: -24, y: ' + y + ' }', 'visitante ' + (i + 1) + ' nasce fora da tela');
-      this.diz('ctx.drawImage(gato, gato.x, gato.y)', 'repetido a cada quadro, com x crescendo: é isso que faz ele andar');
-      await this.animar(520 * v, (p) => (g.x = -24 + (PARADA_X + 24) * p), rodada);
+      const g = await (i === 0 && opcoes.primeiraChegada
+        ? opcoes.primeiraChegada : this.receberVisitante(vis, i, v, rodada));
       if (!vivo()) return;
-      g.andando = false;
-      this.balaoPedido.textContent = vis.pedido;
-      this.balaoPedido.classList.remove('oculto');
-      this.lampada = 'espera';
-      this.diz('balaoPedido.textContent = ' + JSON.stringify(vis.pedido), 'troca o texto de dentro da tag');
-      this.diz('balaoPedido.classList.remove("oculto")', 'tira a classe que escondia a tag: ela aparece');
       if (!(await this.ponto(rodada))) return;
       if (this.mascote.dorme && !this.acordado) {
         // partida a frio: a primeira chamada paga o tempo de levantar
@@ -521,6 +528,7 @@
         g.subindo = true;
         // Alinha o espírito ao centro do gato que estava esperando na porta.
         g.x += (sprite('anda1', g.pelo).width - sprite('espirito', g.pelo).width) / 2;
+        const y = g.y;
         const destinoY = -sprite('espirito', g.pelo).height;
         this.diz('ctx.drawImage(espirito, gato.x, gato.y)', 'Félix recebeu HTTP 200. A cada quadro, y diminui e o fantasminha sobe.');
         await this.animar(1350 * v, (p) => {

@@ -52,7 +52,7 @@
           carga('Fuligem', 'preto', { ...manual, aprovado: false }, true, 'aguardando aprovação', 'manual', 1, 0),
           carga('Neblina', 'cinza', cardapio, true, 'publicado', 'cardapio', 3, 1, true),
         ],
-        relatorio: 'A publicação tem dois momentos: a KB confirma e o Python grava o ponteiro no SQLite. Na arquitetura do desenho, o arquivo SQLite fica no EFS para a configuração sobreviver à troca do container. Neste exercício ele roda em memória e cada visitante começa na v1.',
+        relatorio: 'A publicação tem dois momentos: a KB confirma e o Python grava o ponteiro no SQLite. Na arquitetura do desenho, o arquivo SQLite fica no EFS para a configuração sobreviver à troca do container. No jogo, a configuração fica em memória e cada visitante começa na v1.',
       },
       {
         id: 'ecs-2', tipo: 'ecs', funcao: 'responder', chefe: true, titulo: 'Mona confere a fonte',

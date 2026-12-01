@@ -1,9 +1,11 @@
 /* Executores: rodam o código da jogadora e comparam com o que cada visitante espera.
-   - python  : handler de Lambda de verdade, rodando no navegador com Pyodide
+   - python  : simulação do handler de Lambda ou Pyodide no modo completo
    - gateway : tabela de rotas em JSON, passada por um simulador de API Gateway (HTTP API)
    - ts      : TypeScript transpilado no navegador, com RxJS de verdade */
 (function () {
   const B = (window.BECO = window.BECO || {});
+
+  B.pythonCompleto = new URLSearchParams(location.search).get('python') === 'completo';
 
   const MOTOR = {
     pyodide: new URL('vendor/pyodide/', document.baseURI).href,
@@ -376,8 +378,37 @@ def __beco_invocar(event_json):
       return { erroGeral: textoErro(info), erroInfo: info, resultados: [] };
     }
 
-    const resultados = nivel.visitantes.map((v) => {
-      const bruto = JSON.parse(invocar(JSON.stringify(v.event)));
+    try {
+      return conferirVisitantes(nivel, codigo, carga.rastro, v => JSON.parse(invocar(JSON.stringify(v.event))));
+    } finally {
+      invocar.destroy();
+    }
+  }
+
+  function rodarLambdaSimulada(codigo, nivel) {
+    let programa;
+    try {
+      programa = BecoSimulacao.compilar(codigo);
+      if (!programa.tem('handler')) throw new Error('Inclua a função handler(event, context).');
+    } catch (e) {
+      const info = diagnosticar(e.message, codigo);
+      return { erroGeral: textoErro(info), erroInfo: info, resultados: [] };
+    }
+    return conferirVisitantes(nivel, codigo, programa.carga, (v, i) => {
+      const context = {
+        function_name: 'beco-404', function_version: '$LATEST', memory_limit_in_mb: 128,
+        aws_request_id: '3f1c9a2e-0000-4000-8000-' + String(i + 1).padStart(12, '0'),
+        invoked_function_arn: 'arn:aws:lambda:sa-east-1:123456789012:function:beco-404',
+        log_group_name: '/aws/lambda/beco-404',
+      };
+      const bruto = programa.chamar('handler', structuredClone(v.event), BecoSimulacao.objetoDeServico({...context, get_remaining_time_in_millis: () => 2990}));
+      return {...bruto, context: {...context, 'get_remaining_time_in_millis()': 2990}};
+    });
+  }
+
+  function conferirVisitantes(nivel, codigo, rastroCarga, invocar) {
+    const resultados = nivel.visitantes.map((v, i) => {
+      const bruto = invocar(v, i);
       // o que entrou, por onde o código passou e o que saiu: é isso que o depurador da tela mostra
       const exec = { event: v.event, context: bruto.context, rastro: bruto.rastro || [] };
       if (!bruto.ok) {
@@ -390,8 +421,7 @@ def __beco_invocar(event_json):
       exec.temRetorno = true;
       return { ok: !falha, rotulo: String(resp.status), saida: bruto.saida, detalhe: falha, resposta: resp, exec };
     });
-    invocar.destroy();
-    return { resultados, rastroCarga: carga.rastro || [] };
+    return { resultados, rastroCarga: rastroCarga || [] };
   }
 
   // ---------- API Gateway (simulador de HTTP API) ----------
@@ -637,45 +667,65 @@ def __beco_invocar(event_json):
       compilar.destroy();
     }
     const abrir = py.globals.get('abrir_plantao');
-    const resultados = [];
     try {
-      for (const v of nivel.visitantes) {
-        const plantao = abrir(v.confirmado, funcoes);
-        try {
-          const valor = await testarPlantao(plantao, v, nivel.funcao);
-          const ok = igual(valor, v.espera);
-          const percurso = JSON.parse(plantao.fotografia()).caminho;
-          const recebido = nivel.funcao === 'responder' && Array.isArray(valor?.fontes)
-            ? valor.texto + (valor.fontes.length ? ' · fonte ' + valor.fontes.join(', ') : '') : mostra(valor);
-          resultados.push({ ok, rotulo: ok ? 'ok' : 'revisar', percurso, recebido,
-            detalhe: ok ? null : 'Esperava: ' + v.resumo + '\nVeio: ' + mostra(valor) });
-        } catch (e) {
-          const info = erroServico(e, codigo);
-          resultados.push({ ok: false, rotulo: 'erro', erro: info, detalhe: textoErro(info) });
-        } finally {
-          plantao.fechar();
-          plantao.destroy();
-        }
-      }
+      return await conferirServico(nivel, codigo, v => abrir(v.confirmado, funcoes));
     } finally {
       abrir.destroy();
       funcoes.destroy();
+    }
+  }
+
+  async function rodarServicoSimulado(codigo, nivel) {
+    await Promise.all([carregarScript(MOTOR.angular), carregarScript(MOTOR.rxjs)]);
+    const funcoes = {};
+    try {
+      for (const n of B.mundos.find(m => m.id === 'ecs').niveis) {
+        const programa = BecoSimulacao.compilar(n.id === nivel.id ? codigo : n.solucao);
+        if (!programa.tem(n.funcao)) throw new Error('Inclua a função ' + n.funcao + ' no código.');
+        funcoes[n.funcao] = programa;
+      }
+    } catch (e) {
+      const info = diagnosticar(e.message, codigo);
+      return { erroGeral: textoErro(info), erroInfo: info, resultados: [] };
+    }
+    return conferirServico(nivel, codigo, v => BecoSimulacao.plantaoSimulado(v.confirmado, funcoes));
+  }
+
+  async function conferirServico(nivel, codigo, abrir) {
+    const resultados = [];
+    for (const v of nivel.visitantes) {
+      const plantao = abrir(v);
+      try {
+        const valor = await testarPlantao(plantao, v, nivel.funcao);
+        const ok = igual(valor, v.espera);
+        const percurso = JSON.parse(plantao.fotografia()).caminho;
+        const recebido = nivel.funcao === 'responder' && Array.isArray(valor?.fontes)
+          ? valor.texto + (valor.fontes.length ? ' · fonte ' + valor.fontes.join(', ') : '') : mostra(valor);
+        resultados.push({ ok, rotulo: ok ? 'ok' : 'revisar', percurso, recebido,
+          detalhe: ok ? null : 'Esperava: ' + v.resumo + '\nVeio: ' + mostra(valor) });
+      } catch (e) {
+        const info = erroServico(e, codigo);
+        resultados.push({ ok: false, rotulo: 'erro', erro: info, detalhe: textoErro(info) });
+      } finally {
+        plantao.fechar?.();
+        plantao.destroy?.();
+      }
     }
     return { resultados };
   }
 
   B.rodar = function (codigo, nivel) {
     if (nivel.tipo === 'template') return rodarTemplate(codigo, nivel);
-    if (nivel.tipo === 'python') return rodarPython(codigo, nivel);
-    if (nivel.tipo === 'ecs') return rodarServico(codigo, nivel);
+    if (nivel.tipo === 'python') return B.pythonCompleto ? rodarPython(codigo, nivel) : rodarLambdaSimulada(codigo, nivel);
+    if (nivel.tipo === 'ecs') return B.pythonCompleto ? rodarServico(codigo, nivel) : rodarServicoSimulado(codigo, nivel);
     if (nivel.tipo === 'gateway') return rodarGateway(codigo, nivel);
     return rodarTs(codigo, nivel);
   };
   B.explicarErro = diagnosticar;
   B.aquecer = function (tipo) {
-    if (tipo === 'python') return carregarPython();
+    if (tipo === 'python') return B.pythonCompleto ? carregarPython() : Promise.resolve();
     if (tipo === 'template') return carregarScript(MOTOR.angular);
-    if (tipo === 'ecs') return carregarLaboratorio();
+    if (tipo === 'ecs') return B.pythonCompleto ? carregarLaboratorio() : Promise.all([carregarScript(MOTOR.angular), carregarScript(MOTOR.rxjs)]);
     if (tipo === 'angular') return Promise.all([B.aquecer('ts'), carregarScript(MOTOR.angular)]);
     if (tipo === 'ts') return Promise.all([carregarScript(MOTOR.ts), carregarScript(MOTOR.rxjs)]);
     return Promise.resolve();

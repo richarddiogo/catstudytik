@@ -32,6 +32,10 @@ async function testarPercurso(celular) {
   page.on('response', r => { if (r.status() >= 400) erros.push(r.status() + ' ' + r.url()); });
   await contexto.route('**/*', route => {
     const alvo = new URL(route.request().url());
+    if (/\.(?:wasm|py|whl|zip)$|\/vendor\/pyodide\//.test(alvo.pathname)) {
+      erros.push('A trilha pediu Python: ' + alvo.pathname);
+      return route.abort();
+    }
     if (/^https?:$/.test(alvo.protocol) && alvo.origin !== new URL(url).origin) {
       erros.push('Dependência externa: ' + alvo.href);
       return route.abort();
@@ -195,19 +199,84 @@ async function testarSaidaDoFelix(page) {
   assert.deepEqual(destinos, ['céu', 'céu', 'volta', 'volta', 'volta', 'porta']);
 }
 
+async function testarSimulacao() {
+  const jogo = await browser.newPage();
+  const python = await browser.newPage();
+  try {
+    const pedidos = [];
+    await jogo.route(/\/pyodide\/|\.wasm(?:\?|$)/, route => {
+      pedidos.push(route.request().url());
+      return route.abort();
+    });
+    const completo = new URL(url);
+    completo.searchParams.set('python', 'completo');
+    await Promise.all([jogo.goto(url), python.goto(completo.href)]);
+    // O interpretador completo é a referência para os resultados que a simulação ensina.
+    const exercicios = async page => page.evaluate(async () => {
+      const rodadas = [];
+      for (const m of BECO.mundos) {
+        for (const n of m.niveis.filter(n => n.tipo === 'python' || n.tipo === 'ecs')) {
+          const codigos = [n.inicial, n.solucao];
+          if (n.id === 'lambda-1') {
+            codigos.push(n.inicial.replace('{"statusCode": 0, "body": "?"}', '{"statusCode": 404, "body": "volta"}'));
+            codigos.push('def handler(event, context):\n    print(event["rawPath"])\n    return {"statusCode": 200, "body": "mi" + "au"}');
+          }
+          for (const codigo of codigos) {
+            const rodada = await BECO.rodar(codigo, n);
+            if (rodada.erroGeral) throw new Error(n.id + ': ' + rodada.erroGeral);
+            rodadas.push(rodada.resultados.map(v => {
+              let body = v.resposta?.body;
+              if (typeof body === 'string') { try { body = JSON.parse(body); } catch {} }
+              return {ok:v.ok, status:v.rotulo, body, saida:v.saida, recebido:v.recebido};
+            }));
+          }
+        }
+      }
+      return rodadas;
+    });
+    const [simulado, referencia] = await Promise.all([exercicios(jogo), exercicios(python)]);
+    assert.deepEqual(simulado, referencia);
+    assert.deepEqual(pedidos, []);
+    assert.equal(simulado[2][2].status, '404');
+    assert.deepEqual(simulado[3][2], {ok:true, status:'200', body:'miau', saida:'/lembranca\n', recebido:undefined});
+    console.log('Simulação confere com Python nas nove fases e nas edições livres de status, texto e print.');
+  } finally {
+    await Promise.all([jogo.close(), python.close()]);
+  }
+}
+
 async function testarRecuperacao() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
-    let bloqueado = true;
-    await page.route('**/vendor/pyodide/pyodide.js', route => bloqueado ? route.abort() : route.continue());
-    await page.goto(url);
+    let liberarCarga;
+    const cargaPendente = new Promise(resolve => { liberarCarga = resolve; });
+    let requisicoes = 0;
+    await page.route('**/vendor/pyodide/pyodide.js', async route => {
+      requisicoes++;
+      if (requisicoes === 1) {
+        await cargaPendente;
+        await route.abort();
+      } else {
+        await route.continue();
+      }
+    });
+    const completo = new URL(url);
+    completo.searchParams.set('python', 'completo');
+    await page.goto(completo.href, { waitUntil: 'domcontentloaded' });
     await page.locator('.no').first().click();
     await abaCodigo(page, true);
     await page.selectOption('#velocidade', 'rapido');
+    assert.equal(requisicoes, 0, 'A visita ao mapa e à fase deve dispensar o Pyodide');
     await page.click('#rodar');
+    await page.locator('.balao-pedido:not(.oculto)').waitFor();
+    assert.equal(await page.locator('.balao-pedido').innerText(), 'GET /cardapio');
+    assert.equal(await page.locator('#rodar-texto').innerText(), 'Preparando…');
+    assert.equal(await page.locator('.palco-aviso').count(), 0);
+    assert.equal(requisicoes, 1);
+    await foto(page, 'celular-primeira-visita');
+    liberarCarga();
     await page.locator('.aviso-botao').waitFor();
     assert.equal(await page.evaluate(() => JSON.parse(render_game_to_text()).tentativas), 0);
-    bloqueado = false;
     await page.click('.aviso-botao');
     await page.waitForFunction(() => JSON.parse(render_game_to_text()).falhas === 1, null, { timeout: 60000 });
     await abaCodigo(page, true);
@@ -303,7 +372,7 @@ async function testarRevisaoAnterior() {
 
 
 try {
-  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarRecuperacao(), testarDepurador(), testarRevisaoAnterior()]);
+  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarSimulacao(), testarRecuperacao(), testarDepurador(), testarRevisaoAnterior()]);
   for (const r of resultados) if (r.status === 'rejected') console.error(r.reason);
   assert.ok(resultados.every(r => r.status === 'fulfilled'), 'Algum percurso falhou.');
 } finally {

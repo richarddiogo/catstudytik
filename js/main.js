@@ -202,27 +202,22 @@
     if (bumSom) bumSom.pause();
   }
 
-  /* ---------- aviso por cima da cena: "baixando o Python" e "não deu pra baixar" ----------
-     Fica na própria cena, e não no painel, porque no celular o painel some atrás da aba Código
-     e a pessoa ficava olhando um beco vazio sem saber por quê. */
   function esconderAviso() {
     document.querySelectorAll('.palco-aviso').forEach((a) => a.remove());
   }
-  function mostrarAviso(o) {
-    const palco = $('#palco');
-    if (!palco) return;
-    esconderAviso();
-    const a = document.createElement('div');
-    a.className = 'palco-aviso' + (o.falha ? ' falha' : '');
-    a.innerHTML =
-      (o.falha ? '' : '<div class="aviso-pontos"><i></i><i></i><i></i></div>') +
-      '<div class="aviso-titulo">' + esc(o.titulo) + '</div><div class="aviso-texto">' + esc(o.texto) + '</div>' +
-      (o.botao ? '<button class="btn btn-rodar aviso-botao" type="button">' + esc(o.botao) + '</button>' : '');
-    palco.appendChild(a);
-    const b = $('.aviso-botao', a);
-    if (b) b.addEventListener('click', rodar);
+
+  function usaPython(nivel) {
+    return nivel.tipo === 'python' || nivel.tipo === 'ecs';
   }
-  const NOME_MOTOR = { python: 'o Python', ts: 'o TypeScript', angular: 'o Angular', template: 'o Angular', ecs: 'o laboratório Python' };
+  function mostrarFalhaCarga(titulo, texto) {
+    const aviso = document.createElement('div');
+    aviso.className = 'palco-aviso falha';
+    aviso.setAttribute('role', 'alert');
+    aviso.innerHTML = '<div class="aviso-titulo">' + esc(titulo) + '</div><div class="aviso-texto">' + esc(texto) + '</div>' +
+      '<button class="btn btn-rodar aviso-botao" type="button">Tentar de novo</button>';
+    $('#palco').appendChild(aviso);
+    $('.aviso-botao', aviso).addEventListener('click', rodar);
+  }
 
   /* ---------- quando não passa: o gatinho explodindo ----------
      Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
@@ -707,11 +702,11 @@
       '<div class="abas"><button class="aba" data-aba="missao">Missão</button><button class="aba aba-codigo" data-aba="codigo">Código</button><button class="aba" data-aba="visitantes">Visitantes <span id="placar"></span></button>' +
       '<button class="aba aba-dentro" data-aba="dentro" title="Mostra as tags HTML da cena e o JavaScript mexendo nelas">&lt;/&gt; Por dentro</button></div>' +
       '<div class="painel" id="painel"></div></section>' +
-      '<section class="col-dir"><div class="barra-editor"><span class="arquivo">' + esc(nivel.arquivo || mundo.arquivo) + '</span><span class="espaco"></span>' +
+      '<section class="col-dir"><div class="barra-editor"><span class="arquivo">' + esc(nivel.arquivo || mundo.arquivo) + (usaPython(nivel) && !B.pythonCompleto ? ' · simulação' : '') + '</span><span class="espaco"></span>' +
       '<button class="btn btn-fantasma" id="dica">Dica</button><button class="btn btn-fantasma" id="reiniciar">Reiniciar</button>' +
       '<button class="btn btn-fantasma oculto" id="solucao">Ver solução</button>' +
       '<label class="rapido" title="Velocidade dos gatos na cena">velocidade <select id="velocidade"><option value="lento">lenta</option><option value="normal">normal</option><option value="rapido">rápida</option></select></label>' +
-      '<button class="btn btn-rodar" id="rodar">▶ Rodar <span class="atalho"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></button></div>' +
+      '<button class="btn btn-rodar" id="rodar"><span id="rodar-texto">▶ Rodar</span> <span class="atalho"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span></button></div>' +
       '<div id="dica-editor" class="dica-editor" role="status" aria-live="polite"></div>' +
       '<div id="editor"></div>' +
       (nivel.tipo === 'template' ? '<div id="previa-angular"><span class="rotulo">PRÉVIA · CHOLI</span><div class="previa-controle"></div><span class="previa-rede" role="status"></span></div>' : '') +
@@ -750,12 +745,14 @@
     atualizarBarra();
     atualizarDica();
     trocarAba('missao');
-    B.aquecer(nivel.tipo).catch(() => {});
+    if (!usaPython(nivel)) B.aquecer(nivel.tipo).catch(() => {});
     window.scrollTo(0, 0);
   }
 
   function atualizarBarra() {
     const d = dados(atual.nivel.id);
+    $('#rodar').disabled = atual.rodando;
+    $('#rodar-texto').textContent = atual.carregando ? 'Preparando…' : atual.rodando ? 'Rodando…' : '▶ Rodar';
     $('#recorde').innerHTML = d.estrelas ? 'seu recorde ' + estrelasHtml(d.estrelas) : 'tentativas: ' + d.tentativas;
     const visiveis = dicasVisiveis(d, atual.nivel);
     $('#dica').textContent = visiveis >= atual.nivel.dicas.length ? 'Ver dicas' : visiveis ? 'Mais uma dica' : 'Dica';
@@ -1260,7 +1257,6 @@
         '<p class="erro-bruto">O que a máquina disse: <code>' + esc(q.bruto) + '</code></p></div>';
     } else if (atual.falhaCarga) h += '<div class="caixa caixa-erro"><div class="rotulo">' + esc(atual.falhaCarga.titulo.toUpperCase()) + '</div><p>' + esc(atual.falhaCarga.texto) + '</p></div>';
     else if (atual.erroGeral) h += '<div class="caixa caixa-erro"><div class="rotulo">NÃO RODOU</div><pre>' + esc(atual.erroGeral) + '</pre></div>';
-    if (atual.carregando) h += '<div class="caixa caixa-dica"><p>' + esc(atual.carregando) + '</p></div>';
     n.visitantes.forEach((v, i) => {
       const escondido = v.oculto && !atual.revelado;
       const res = atual.resultados && i < atual.mostrados ? atual.resultados[i] : null;
@@ -1351,10 +1347,9 @@
     esconderDerrota();
     esconderAviso();
     atual.falhaCarga = null;
-    atual.carregando = null;
+    atual.carregando = false;
     atual.rodada = null;
     atual.rodando = false;
-    $('#rodar').disabled = false;
     atualizarBarra();
     atualizarDica();
     trocarAba(atual.aba === 'codigo' ? 'codigo' : 'missao');
@@ -1382,7 +1377,6 @@
     atual.rodando = true;
     d.codigo = codigo;
     salvar();
-    $('#rodar').disabled = true;
     atual.erroGeral = null;
     atual.quebra = null;
     atual.editor.desmarcar();
@@ -1395,21 +1389,15 @@
     baixarGatinho();
     atual.falhaCarga = null;
     atual.codigoRodado = codigo;
-    atual.carregando = nivel.tipo === 'python' ? 'Acordando o Python… (na primeira vez demora uns segundos, igual cold start)' : NOME_MOTOR[nivel.tipo] ? 'Preparando ' + NOME_MOTOR[nivel.tipo] + '…' : null;
+    atual.carregando = true;
     atual.logJs = [];
     if (atual.aba === 'dentro') painelDentro();
     else if (atual.aba !== 'codigo') trocarAba('visitantes'); // no celular, quem rodou da aba Código fica nela
     atualizarBarra();
 
     esconderAviso();
-    const motor = NOME_MOTOR[nivel.tipo];
-    // só mostra "baixando" se demorar: com o motor já carregado a resposta vem em milissegundos
-    const avisoRelogio = motor
-      ? setTimeout(() => {
-          if (emCurso() && atual.carregando)
-            mostrarAviso({ titulo: 'Acordando ' + motor + '…', texto: 'Na primeira vez ele é baixado inteiro, e é grande. Em internet de celular pode levar até um minuto. Os gatos entram assim que terminar.' });
-        }, 400)
-      : null;
+    const ritmo = RITMOS[velocidade()];
+    const primeiraChegada = atual.cena.receberVisitante(nivel.visitantes[0], 0, ritmo);
     let r;
     let limiteCarga;
     try {
@@ -1424,23 +1412,20 @@
       // exceção aqui é sempre o motor que não carregou: erro no código dela volta como erroGeral, sem exceção
       r = { erroGeral: e.message || String(e), resultados: [], falhaCarga: true, demorou: !!e.demorou };
     } finally {
-      clearTimeout(avisoRelogio);
       clearTimeout(limiteCarga);
     }
     if (!emCurso()) return;
-    atual.carregando = null;
+    atual.carregando = false;
+    atualizarBarra();
     esconderAviso();
     if (r.falhaCarga) {
       // não foi culpa dela: não gasta tentativa, não explode gatinho, e explica o que houve
-      const nome = motor || 'o simulador';
-      const titulo = r.demorou ? nome.replace(/^o /, 'O ') + ' está demorando' : 'Não consegui baixar ' + nome;
-      const texto = r.demorou
-        ? 'A internet está lenta. Ele continua baixando por trás: espere um pouco e tente de novo.'
-        : 'Não é erro no seu código. A internet deste aparelho não deixou baixar ' + nome + '. Confira a conexão (ou troque de Wi-Fi para dados) e tente de novo.';
-      mostrarAviso({ titulo, texto, botao: 'Tentar de novo', falha: true });
+      atual.cena.limpar();
+      const titulo = r.demorou ? 'A fase demorou para abrir' : 'A fase não carregou';
+      const texto = 'Seu código está salvo. Tente novamente para continuar.';
+      mostrarFalhaCarga(titulo, texto);
       atual.falhaCarga = { titulo, texto };
       atual.rodando = false;
-      $('#rodar').disabled = false;
       if (atual.aba === 'visitantes') painelVisitantes();
       atualizarBarra();
       return;
@@ -1453,6 +1438,7 @@
       if (comErro.linha && comErro.pt) atual.editor.marcar(comErro.linha, comErro.pt.charAt(0).toUpperCase() + comErro.pt.slice(1), comErro.depois);
     }
     if (r.erroGeral) {
+      atual.cena.limpar();
       atual.erroGeral = r.erroGeral;
       atual.cena.lampada = 'falha';
       // na aba Código o recado já aparece na linha; sem linha, a explicação está em Visitantes
@@ -1468,10 +1454,9 @@
         entra: nivel.tipo === 'python' ? v.espera.status < 400 : nivel.tipo === 'gateway' ? !!v.espera.destino : true,
       }));
       const depura = nivel.tipo === 'python';
-      const ritmo = RITMOS[velocidade()];
       const ainda = (vivo) => () => vivo() && emCurso() && atual.resultados === r.resultados;
       await atual.cena.tocar(fila, r.resultados, {
-        ritmo,
+        ritmo, primeiraChegada,
         aoAcordar: depura ? (vivo) => depurar({ i: -1, carga: true, passos: r.rastroCarga || [] }, ritmo, ainda(vivo)) : null,
         aoExecutar: depura ? (i, vivo) => depurar({ i, passos: r.resultados[i].exec.rastro }, ritmo, ainda(vivo)) : null,
         aoResolver: (i) => {
@@ -1503,7 +1488,6 @@
     } else {
       vitoria();
     }
-    $('#rodar').disabled = false;
     if (atual.aba === 'visitantes') painelVisitantes();
     pintarDepurador(); // agora que a cena acabou, aparece o botão de rever um gato linha por linha
     atualizarBarra();
