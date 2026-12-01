@@ -48,6 +48,7 @@ async function testarPercurso(celular) {
     assert.ok(!fases.some(n => n.id.startsWith('rxjs-')));
     assert.equal(await page.locator('.no:not(:disabled)').count(), 1);
     if (!celular) {
+      await testarSaidaDoFelix(page);
       const testes = await page.evaluate(() => BECO.testarTudo());
       assert.equal(testes.length, fases.length);
       assert.deepEqual(testes.filter(t => !t.solucaoPassa || !t.inicialFalha || t.problema), []);
@@ -163,6 +164,35 @@ async function testarPercurso(celular) {
   } finally {
     await contexto.close();
   }
+}
+
+async function testarSaidaDoFelix(page) {
+  const destinos = await page.evaluate(async () => {
+    const cena = new BECO.Cena(document.createElement('canvas'), document.createElement('div'));
+    cancelAnimationFrame(cena.raf);
+    cena.esperar = async () => true;
+    let destino;
+    cena.animar = async (_ms, passo) => {
+      passo(1);
+      const gato = cena.gato;
+      if (gato.y < 0) destino = 'céu';
+      else if (gato.viradoEsq && gato.x < 0) destino = 'volta';
+      else if (gato.alfa === 0) destino = 'porta';
+    };
+    const casos = [
+      ['felix', 200, true], ['felix', 200, false], ['felix', 404, false],
+      ['felix', 201, false], ['felix', null, false], ['choli', 200, true],
+    ];
+    const vistos = [];
+    for (const [pelo, status, ok] of casos) {
+      destino = null;
+      const resposta = status === null ? undefined : { status };
+      await cena.tocar([{ pelo, pedido: 'GET /' }], [{ resposta, ok, rotulo: String(status ?? 500) }], {});
+      vistos.push(destino);
+    }
+    return vistos;
+  });
+  assert.deepEqual(destinos, ['céu', 'céu', 'volta', 'volta', 'volta', 'porta']);
 }
 
 async function testarRecuperacao() {

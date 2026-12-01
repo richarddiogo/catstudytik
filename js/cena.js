@@ -54,6 +54,23 @@
       '...KWKKWK....KWKKWK..',
       '...KKKKKK....KKKKKK..',
     ],
+    espirito: [
+      '...K.......K...',
+      '..KIK.....KIK..',
+      '..KHHK...KHHK..',
+      '..KHHHKKKHHHK..',
+      '.KHHHHHHHHHHHK.',
+      '.KHHEHHHHHEHHK.',
+      '.KHHHHHPHHHHHK.',
+      '..KWHHHHHHHWK..',
+      '..KWWBBBBBWWK..',
+      '...KWBBBBBWK...',
+      '...KWWBBBWK....',
+      '....KWWBWK.....',
+      '.....KWWWK.....',
+      '.......KWWK....',
+      '.........KK....',
+    ],
     sentado: [
       '.K.......K.',
       'KBK.....KBK',
@@ -317,6 +334,16 @@
   // Luz que escapa da ponta da cauda e se apaga quando Félix para na porta.
   // As coordenadas são locais ao gato: o rastro também vira quando ele volta.
   function desenharRastroFelix(x, g, t) {
+    if (g.subindo) {
+      const oscila = Math.round(Math.sin(t / 130));
+      x.fillStyle = 'rgba(224,220,255,.72)';
+      x.fillRect(9 + oscila, 17, 2, 2);
+      x.fillStyle = 'rgba(211,201,254,.50)';
+      x.fillRect(7 - oscila, 22, 2, 1);
+      x.fillStyle = 'rgba(211,201,254,.32)';
+      x.fillRect(9 + oscila, 27, 1, 1);
+      return;
+    }
     if (g.andando) g.ultimoPasso = t;
     if (g.ultimoPasso == null) return;
     const intensidade = Math.max(0, 1 - (t - g.ultimoPasso) / 420);
@@ -367,7 +394,7 @@
     const g = this.gato;
     if (g) {
       const quadro = g.andando && Math.floor(t / 110) % 2 ? 'anda2' : 'anda1';
-      const img = sprite(quadro, g.pelo);
+      const img = sprite(g.subindo ? 'espirito' : quadro, g.pelo);
       const gx = Math.round(g.x + (g.treme ? Math.sin(t / 22) * 1.4 : 0));
       const gy = g.y;
       x.save();
@@ -483,22 +510,30 @@
       this.diz('balaoPorta.className = "balao balao-porta ' + (res.ok ? 'ok' : 'falha') + '"', res.ok ? 'classe "ok": o CSS pinta de verde' : 'classe "falha": o CSS pinta de vermelho');
       if (opcoes.aoResolver) opcoes.aoResolver(i);
       if (!(await this.ponto(rodada))) return;
-      if (res.ok && vis.entra !== false) {
-        if (!(await this.esperar(300 * v, rodada))) return;
-        this.balaoPedido.classList.add('oculto');
-        this.diz('balaoPedido.classList.add("oculto")', 'esconde a tag de novo (ela continua existindo)');
+      const sobe = g.pelo === 'felix' && res.resposta?.status === 200;
+      const entra = g.pelo !== 'felix' && res.ok && vis.entra !== false;
+      g.treme = !sobe && !entra && !res.ok;
+      if (!(await this.esperar((g.treme ? 420 : 300) * v, rodada))) return;
+      g.treme = false;
+      this.balaoPedido.classList.add('oculto');
+      this.diz('balaoPedido.classList.add("oculto")', 'esconde o pedido depois da resposta');
+      if (sobe) {
+        g.subindo = true;
+        // Alinha o espírito ao centro do gato que estava esperando na porta.
+        g.x += (sprite('anda1', g.pelo).width - sprite('espirito', g.pelo).width) / 2;
+        const destinoY = -sprite('espirito', g.pelo).height;
+        this.diz('ctx.drawImage(espirito, gato.x, gato.y)', 'Félix recebeu HTTP 200. A cada quadro, y diminui e o fantasminha sobe.');
+        await this.animar(1350 * v, (p) => {
+          g.y = Math.round(y + (destinoY - y) * p);
+          g.alfa = Math.min(1, (1 - p) * 4);
+        }, rodada);
+      } else if (entra) {
         g.andando = true;
         await this.animar(300 * v, (p) => {
           g.x = PARADA_X + (PORTA_X + 2 - PARADA_X) * p;
           g.alfa = 1 - p;
         }, rodada);
       } else {
-        // barrado: se era pra barrar mesmo (res.ok), ele só dá meia-volta; se não, reclama antes
-        g.treme = !res.ok;
-        if (!(await this.esperar((res.ok ? 300 : 420) * v, rodada))) return;
-        g.treme = false;
-        this.balaoPedido.classList.add('oculto');
-        this.diz('balaoPedido.classList.add("oculto")', 'esconde a tag de novo (ela continua existindo)');
         g.viradoEsq = true;
         g.andando = true;
         await this.animar(380 * v, (p) => (g.x = PARADA_X - (PARADA_X + 26) * p), rodada);

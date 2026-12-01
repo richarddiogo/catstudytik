@@ -9,3 +9,5 @@ A assinatura do handler mostra os argumentos do visitante antes, durante e depoi
 Testadas as 17 fases e 33 cartas da trilha principal, o clique que dispara o POST, o GET que muda o texto da tela e a troca entre o event e o context de Choli e Mona, com a execução automática. A revisão continua executando suas cinco fases e 14 cartas.
 
 Félix visita a primeira fase depois de Choli e Mona com o pedido GET /lembranca. O rastro acompanha a cauda nos dois sentidos e se apaga na parada. O teste do percurso confere o evento e a resposta dessa visita.
+
+No beco original, Félix vira um pequeno espírito de cabeça branca e sobe ao receber HTTP 200. Com outro status, volta pelo chão. A animação segue a velocidade da cena; o corpo da resposta continua sendo avaliado pelo exercício. Os dois movimentos foram conferidos ao rodar a primeira fase com HTTP 200 e 404.
