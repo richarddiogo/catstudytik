@@ -13,7 +13,7 @@ async function foto(page, nome) {
 }
 
 async function editar(page, codigo) {
-  await page.locator('#editor .CodeMirror').click();
+  await page.locator('#editor .CodeMirror textarea').focus();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.insertText(codigo);
 }
@@ -245,6 +245,70 @@ async function testarSimulacao() {
   }
 }
 
+async function testarReacoes() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await page.addInitScript(() => {
+      const tocar = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        window.audioDaReacao = this;
+        return tocar.call(this);
+      };
+    });
+    await page.goto(url);
+    await page.locator('.no').first().click();
+    await abaCodigo(page, true);
+    await page.selectOption('#velocidade', 'rapido');
+    const codigos = await page.evaluate(() => {
+      const fase = BECO.mundos[0].niveis[0];
+      return { erro: 'def handler(event, context)', acerto: fase.solucao };
+    });
+    const frases = { vader: 'Você está sendo puxado pelo lado negro da Força!', yoda: 'Você está no caminho certo, Padawan.' };
+    for (const [sorte, derrota, vitoria] of [[0.799999, 'vader', 'yoda'], [0.8, 'gatinho', 'jacare']]) {
+      await page.evaluate(valor => { Math.random = () => valor; }, sorte);
+      for (const [id, ganhou] of [[derrota, false], [vitoria, true]]) {
+        await abaCodigo(page, true);
+        await editar(page, ganhou ? codigos.acerto : codigos.erro);
+        await page.click('#rodar');
+        const aviso = page.locator((ganhou ? '.modal .festa' : '.derrota') + '[data-reacao="' + id + '"]');
+        await aviso.waitFor({ timeout: 60000 });
+        await page.waitForFunction(() => {
+          const img = document.querySelector('[data-reacao] img');
+          return img?.complete && img.naturalWidth > 0;
+        });
+        if (frases[id]) assert.ok((await aviso.innerText()).includes(frases[id]));
+        await page.waitForFunction(id => window.audioDaReacao?.src.includes('/' + id + '.mp3') && window.audioDaReacao.readyState >= 2, id);
+        await aviso.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished)));
+        await foto(page, 'reacao-' + id);
+        const som = aviso.locator(ganhou ? '#festa-som' : '.derrota-som');
+        await som.click();
+        assert.equal(await som.getAttribute('aria-pressed'), 'false');
+        assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
+        await som.click();
+        assert.equal(await som.getAttribute('aria-pressed'), 'true');
+        if (ganhou) await page.click('#m-ficar');
+        else await aviso.click();
+        await aviso.waitFor({ state: 'detached' });
+        assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
+      }
+    }
+    await page.click('#ir-cartas');
+    for (const [sorte, nota, id] of [[0.3,'sabia','yoda'], [0.3,'errei','vader'], [0.9,'sabia','jacare'], [0.9,'errei','gatinho']]) {
+      await page.evaluate(valor => { Math.random = () => valor; }, sorte);
+      await page.click('[data-b="ecs"]');
+      if (await page.locator('#c-todas').count()) await page.click('#c-todas');
+      while (await page.locator('#c-virar').count()) {
+        await page.click('#c-virar');
+        await page.click('[data-n="' + nota + '"]');
+      }
+      assert.equal(await page.locator('.mesa-fim .festa').getAttribute('data-reacao'), id);
+    }
+    console.log('Vader, Yoda, gatinho e jacaré conferidos nas fases e nas cartas, incluindo o corte de 80% e o áudio.');
+  } finally {
+    await page.close();
+  }
+}
+
 async function testarRecuperacao() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
@@ -372,7 +436,7 @@ async function testarRevisaoAnterior() {
 
 
 try {
-  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarSimulacao(), testarRecuperacao(), testarDepurador(), testarRevisaoAnterior()]);
+  const resultados = await Promise.allSettled([testarPercurso(false), testarPercurso(true), testarSimulacao(), testarReacoes(), testarRecuperacao(), testarDepurador(), testarRevisaoAnterior()]);
   for (const r of resultados) if (r.status === 'rejected') console.error(r.reason);
   assert.ok(resultados.every(r => r.status === 'fulfilled'), 'Algum percurso falhou.');
 } finally {

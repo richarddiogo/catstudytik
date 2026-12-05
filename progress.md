@@ -13,3 +13,5 @@ Félix visita a primeira fase depois de Choli e Mona com o pedido GET /lembranca
 No beco original, Félix vira um pequeno espírito de cabeça branca e sobe ao receber HTTP 200. Com outro status, volta pelo chão. A animação segue a velocidade da cena; o corpo da resposta continua sendo avaliado pelo exercício. Os dois movimentos foram conferidos ao rodar a primeira fase com HTTP 200 e 404.
 
 O endereço principal roda as 17 fases usando uma simulação local dos comandos de Python da trilha. O modo opcional `?python=completo` usa Pyodide para experimentar outros recursos. Testados o percurso com os downloads de Python e WebAssembly bloqueados, a equivalência dos resultados das nove fases de Lambda/ECS com o Python completo e a chegada dos visitantes ao apertar Rodar.
+
+O sorteio de reação usa uma escolha por resultado nas fases e nas cartas. Darth Vader e Yoda entram nos 80% e o gatinho e o jacaré nos 20%. Os testes de navegador cobrem o limite de 0,8, a legenda, o áudio, o botão de som e as quatro figurinhas.

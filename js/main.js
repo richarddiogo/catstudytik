@@ -113,93 +113,106 @@
     } catch (e) {}
   }
 
-  /* ---------- festa: o jacaré dançando (com som) quando ela acerta ----------
-     A figurinha é uma imagem animada, que sempre se mexe. O som é um áudio à parte,
-     que toca uma vez, mais baixo, e pode ser desligado (a escolha fica guardada). */
-  const FESTA_IMG = 'assets/festa/jacare.webp';
-  const FESTA_SOM = 'assets/festa/jacare.mp3';
+  const REACOES = {
+    vader: { alt: 'Darth Vader', fala: 'Você está sendo puxado pelo lado negro da Força!' },
+    yoda: { alt: 'Mestre Yoda', fala: 'Você está no caminho certo, Padawan.' },
+    jacare: { alt: 'Jacaré dançando' },
+    gatinho: { alt: 'Gatinho explodindo' },
+  };
+
+  function sortearReacao(venceu) {
+    const classica = Math.random() >= 0.8;
+    if (venceu) return classica ? 'jacare' : 'yoda';
+    return classica ? 'gatinho' : 'vader';
+  }
+
+  function imagemReacao(id) {
+    return 'assets/festa/' + id + '.webp';
+  }
   const ICONE_SOM =
     '<svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>';
   const ICONE_MUDO =
     '<svg class="ic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
-  let festaSom = null;
-  const festa = { tocando: false, barrado: false, livre: false };
-  function audioFesta() {
-    if (!festaSom) {
-      festaSom = new Audio();
-      festaSom.preload = 'auto';
-      festaSom.src = FESTA_SOM;
-      festaSom.volume = 0.7; // o arquivo já foi gravado mais baixo; isto abaixa mais um pouco
-      festaSom.addEventListener('ended', () => {
-        festa.tocando = false;
-        pintarSomFesta();
-      });
+  const audiosReacao = new Map();
+  let audioAtual = null;
+  let audioLiberado = false;
+
+  function audioReacao(id) {
+    if (!audiosReacao.has(id)) {
+      const audio = new Audio('assets/festa/' + id + '.mp3' + (id === 'gatinho' ? '?v=3' : ''));
+      audio.volume = 0.7;
+      audiosReacao.set(id, audio);
     }
-    return festaSom;
+    return audiosReacao.get(id);
   }
-  // O navegador só deixa tocar som fora de um clique se o áudio já tiver sido tocado dentro de um.
-  // Por isso o Rodar e a nota da carta "destravam" o áudio (toca e pausa na hora, sem sair som).
+
   function destravarFesta() {
-    if (festa.livre || estado.somDesligado) return;
-    festa.livre = true;
-    new Image().src = FESTA_IMG; // já vai baixando a figurinha
-    [audioFesta(), audioBum()].forEach((a) => {
-      const p = a.play();
-      a.pause();
-      if (p && p.catch) p.catch(() => {});
-    });
+    if (audioLiberado || estado.somDesligado) return;
+    audioLiberado = true;
+    // O primeiro clique libera reprodução depois que a fila de visitantes terminar.
+    for (const id of Object.keys(REACOES)) {
+      const audio = audioReacao(id);
+      const inicio = audio.play();
+      audio.pause();
+      inicio?.catch(() => {});
+    }
   }
-  function festaHtml(texto) {
-    return (
-      '<div class="festa"><div class="festa-palco"><img class="festa-img" src="' + FESTA_IMG + '" alt="Jacaré dançando" width="168" height="168"></div>' +
-      '<div class="festa-texto">' + texto + '</div>' +
-      '<div class="festa-som"><button class="btn btn-fantasma" id="festa-som" type="button"></button><button class="chip oculto" id="festa-de-novo" type="button"></button></div></div>'
-    );
+
+  function pararFesta() {
+    if (!audioAtual) return;
+    audioAtual.onended = null;
+    audioAtual.pause();
+    audioAtual = null;
   }
-  function pintarSomFesta() {
-    const b = $('#festa-som');
-    if (!b) return;
-    const desligado = !!estado.somDesligado;
-    b.innerHTML = (desligado ? ICONE_MUDO : ICONE_SOM) + '<span>' + (desligado ? 'Som desligado · ligar' : 'Desligar o som') + '</span>';
-    b.classList.toggle('desligado', desligado);
-    b.setAttribute('aria-pressed', String(!desligado));
-    const n = $('#festa-de-novo');
-    n.classList.toggle('oculto', desligado || festa.tocando);
-    n.textContent = festa.barrado ? '▶ tocar o som' : '↻ ouvir de novo';
+
+  function falaReacao(id) {
+    const reacao = REACOES[id];
+    return reacao.fala ? '<div class="reacao-fala"><span>' + reacao.alt + '</span><p>“' + reacao.fala + '”</p></div>' : '';
   }
-  function tocarSomFesta() {
-    const a = audioFesta();
-    festa.barrado = false;
-    festa.tocando = true;
-    try {
-      a.currentTime = 0;
-    } catch (e) {}
-    const p = a.play();
-    if (p && p.catch)
-      p.catch(() => {
-        // o navegador barrou o som: o jacaré dança calado e aparece o botão de tocar
-        festa.tocando = false;
-        festa.barrado = true;
-        pintarSomFesta();
-      });
-    pintarSomFesta();
+
+  function festaHtml(id, texto) {
+    const perdeu = id === 'vader' || id === 'gatinho' ? ' perdeu' : '';
+    return '<div class="festa" data-reacao="' + id + '"><div class="festa-palco' + perdeu + '"><img class="festa-img" src="' + imagemReacao(id) + '" alt="' + REACOES[id].alt + '" width="168" height="168"></div>' +
+      (falaReacao(id) || '<div class="festa-texto' + perdeu + '">' + texto + '</div>') +
+      (id === 'gatinho' ? '' : '<div class="festa-som"><button class="btn btn-fantasma" id="festa-som" type="button"></button><button class="chip oculto" id="festa-de-novo" type="button"></button></div>') + '</div>';
   }
-  function comecarFesta() {
-    $('#festa-som').addEventListener('click', () => {
+
+  function ligarSom(raiz, id, aoTocar) {
+    const botao = raiz.querySelector('#festa-som, .derrota-som');
+    if (!botao) return;
+    pararFesta();
+    const audio = audioReacao(id);
+    audioAtual = audio;
+    const repetir = raiz.querySelector('#festa-de-novo');
+    function pintar() {
+      const mudo = !!estado.somDesligado;
+      botao.innerHTML = (mudo ? ICONE_MUDO : ICONE_SOM) + '<span>' + (mudo ? 'Som desligado · ligar' : 'Desligar o som') + '</span>';
+      botao.classList.toggle('desligado', mudo);
+      botao.setAttribute('aria-pressed', String(!mudo));
+      if (repetir) {
+        repetir.classList.toggle('oculto', mudo || !audio.paused);
+        repetir.textContent = audio.ended ? '↻ ouvir de novo' : '▶ tocar o som';
+      }
+    }
+    function tocar() {
+      audio.currentTime = 0;
+      audio.play()?.catch(() => { if (raiz.isConnected && audioAtual === audio) pintar(); });
+      aoTocar?.();
+      pintar();
+    }
+    botao.addEventListener('click', e => {
+      e.stopPropagation();
       estado.somDesligado = !estado.somDesligado;
       salvar();
-      if (estado.somDesligado) pararFesta();
-      else tocarSomFesta();
-      pintarSomFesta();
+      if (estado.somDesligado) {
+        audio.pause();
+        pintar();
+      } else tocar();
     });
-    $('#festa-de-novo').addEventListener('click', tocarSomFesta);
-    if (estado.somDesligado) pintarSomFesta();
-    else tocarSomFesta();
-  }
-  function pararFesta() {
-    festa.tocando = false;
-    if (festaSom) festaSom.pause(); // áudio não mora na página: se ninguém pausar, ele segue tocando
-    if (bumSom) bumSom.pause();
+    repetir?.addEventListener('click', tocar);
+    audio.onended = pintar;
+    if (estado.somDesligado) pintar();
+    else tocar();
   }
 
   function esconderAviso() {
@@ -219,83 +232,55 @@
     $('.aviso-botao', aviso).addEventListener('click', rodar);
   }
 
-  /* ---------- quando não passa: o gatinho explodindo ----------
-     Aparece por cima da cena, sem travar nada, e some sozinho depois de uma volta da
-     figurinha (3 s). Um clique fecha antes. Errar é o normal aqui, então não é um modal. */
-  const PERDEU_IMG = 'assets/festa/gatinho.webp';
-  const PERDEU_SOM = 'assets/festa/gatinho.mp3?v=3'; // o som da própria figurinha: o grito do gato e, aos 1,9 s, a explosão (junto com o clarão)
-  let gatinho = null; // a figurinha baixada uma vez; cada aparição ganha um endereço novo e recomeça do início
-  let derrotaRelogio = null;
-  let bumSom = null;
-  function audioBum() {
-    if (!bumSom) {
-      bumSom = new Audio();
-      bumSom.preload = 'auto';
-      bumSom.src = PERDEU_SOM;
-      bumSom.volume = 0.7;
-    }
-    return bumSom;
-  }
+  let gatinho = null;
+  let removerDerrota = null;
+
   function baixarGatinho() {
-    if (!gatinho)
-      gatinho = fetch(PERDEU_IMG)
-        .then((r) => (r.ok ? r.blob() : null))
-        .catch(() => null);
+    if (!gatinho) gatinho = fetch(imagemReacao('gatinho')).then(r => r.ok ? r.blob() : null).catch(() => null);
     return gatinho;
   }
+
   function esconderDerrota() {
-    clearTimeout(derrotaRelogio);
-    if (bumSom) bumSom.pause();
-    document.querySelectorAll('.derrota').forEach((d) => d.remove());
+    removerDerrota?.();
   }
+
   async function mostrarDerrota(titulo, detalhe) {
-    const sessao = atual;
-    const blob = await baixarGatinho();
+    const id = sortearReacao(false);
+    const rodada = atual.rodada;
     const palco = $('#palco');
-    if (!palco || atual !== sessao || atual.rodando) return;
+    // Um blob novo reinicia a explosão em sincronia com o miado.
+    const blob = id === 'gatinho' ? await baixarGatinho() : null;
+    if (!palco.isConnected || atual?.rodada !== rodada || atual.rodando) return;
     esconderDerrota();
-    const url = blob ? URL.createObjectURL(blob) : PERDEU_IMG;
-    const d = document.createElement('div');
-    d.className = 'derrota';
-    d.title = 'clique pra fechar';
-    d.innerHTML =
-      '<img src="' + url + '" alt="Gatinho explodindo"><div class="derrota-lado"><div class="derrota-titulo">' + esc(titulo) + '</div><div class="derrota-detalhe">' + esc(detalhe) + '</div>' +
-      '<button class="btn btn-fantasma derrota-som" type="button"></button></div>';
-    palco.appendChild(d);
-    const sair = () => {
-      clearTimeout(derrotaRelogio);
-      d.classList.add('saindo');
-      setTimeout(() => {
-        d.remove();
-        if (blob) URL.revokeObjectURL(url);
-      }, 220);
+    const url = blob ? URL.createObjectURL(blob) : imagemReacao(id);
+    const aviso = document.createElement('div');
+    aviso.className = 'derrota';
+    aviso.dataset.reacao = id;
+    aviso.title = 'clique pra fechar';
+    aviso.innerHTML = '<img src="' + url + '" alt="' + REACOES[id].alt + '"><div class="derrota-lado"><div class="derrota-titulo">' + esc(titulo) + '</div>' +
+      falaReacao(id) + '<div class="derrota-detalhe">' + esc(detalhe) + '</div><button class="btn btn-fantasma derrota-som" type="button"></button></div>';
+    palco.appendChild(aviso);
+    const duracao = id === 'vader' ? 5800 : 3000;
+    let relogio;
+    removerDerrota = () => {
+      clearTimeout(relogio);
+      pararFesta();
+      aviso.remove();
+      if (blob) URL.revokeObjectURL(url);
+      removerDerrota = null;
     };
-    // o som: mesma escolha do jacaré (ligado ou desligado), com o botão ao lado da figurinha
-    const botao = d.querySelector('.derrota-som');
-    const pintar = () => {
-      botao.innerHTML = (estado.somDesligado ? ICONE_MUDO : ICONE_SOM) + '<span>' + (estado.somDesligado ? 'Som desligado · ligar' : 'Desligar o som') + '</span>';
-      botao.classList.toggle('desligado', !!estado.somDesligado);
-    };
-    botao.addEventListener('click', (e) => {
-      e.stopPropagation(); // não fecha o aviso
-      estado.somDesligado = !estado.somDesligado;
-      salvar();
-      if (estado.somDesligado) audioBum().pause();
-      pintar();
-      clearTimeout(derrotaRelogio);
-      derrotaRelogio = setTimeout(sair, 2500);
-    });
-    pintar();
-    if (!estado.somDesligado) {
-      const a = audioBum();
-      try {
-        a.currentTime = 0;
-      } catch (e) {}
-      const p = a.play();
-      if (p && p.catch) p.catch(() => {});
+    function sair() {
+      clearTimeout(relogio);
+      aviso.classList.add('saindo');
+      relogio = setTimeout(esconderDerrota, 220);
     }
-    d.addEventListener('click', sair);
-    derrotaRelogio = setTimeout(sair, 3000); // uma volta inteira da figurinha
+    function agendarSaida() {
+      clearTimeout(relogio);
+      relogio = setTimeout(sair, duracao);
+    }
+    aviso.addEventListener('click', sair);
+    agendarSaida();
+    ligarSom(aviso, id, agendarSaida);
   }
 
   // ---------- cartas (flashcards) ----------
@@ -408,16 +393,16 @@
       const frase = !p.errei && !p.quase ? 'Sabia todas. O beco está em boas mãos.' : p.errei > p.sabia ? 'Mais erro que acerto. Normal na primeira volta: as erradas voltam primeiro.' : 'Boa rodada. As que ficaram no quase e no errei voltam primeiro.';
       const semErro = !p.errei && p.sabia > 0;
       const foiMal = p.errei > p.sabia;
+      if ((semErro || foiMal) && !mesa.reacao) mesa.reacao = sortearReacao(semErro);
       el.innerHTML =
-        '<div class="caixa mesa-fim">' + (semErro ? festaHtml('RODADA SEM ERRO!') : '') +
-        (foiMal ? '<div class="festa"><div class="festa-palco perdeu"><img class="festa-img" src="' + PERDEU_IMG + '" alt="Gatinho explodindo" width="168" height="168"></div><div class="festa-texto perdeu">ESSA EXPLODIU</div></div>' : '') + '<div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
+        '<div class="caixa mesa-fim">' + (mesa.reacao ? festaHtml(mesa.reacao, semErro ? 'RODADA SEM ERRO!' : 'ESSA EXPLODIU') : '') + '<div class="rotulo">RODADA FECHADA</div><div class="mesa-placar"><span class="nota-sabia">' + p.sabia + ' sabia</span><span class="nota-quase">' + p.quase + ' quase</span><span class="nota-errei">' + p.errei + ' errei</span></div>' +
         '<p>' + frase + '</p><div class="mesa-botoes"><button class="btn btn-rodar" id="c-mais">Mais uma rodada</button><button class="btn btn-fantasma" id="c-jogo">Voltar pro jogo</button></div></div>';
       $('#c-mais').addEventListener('click', () => {
         novaRodada(mesa.baralho);
         pintarMesa();
       });
       $('#c-jogo').addEventListener('click', mostrarMapa);
-      if (semErro) comecarFesta();
+      if (mesa.reacao) ligarSom(el.querySelector('.festa'), mesa.reacao);
       return;
     }
     const c = mesa.fila[mesa.i];
@@ -678,6 +663,7 @@
     if (!atual) return;
     salvarRascunho();
     atual.previa?.descartar();
+    esconderDerrota();
     atual.cena.limpar();
     soltarLinha();
     cancelAnimationFrame(atual.cena.raf);
@@ -1386,7 +1372,6 @@
     atual.cena.limpar();
     limparDepurador();
     esconderDerrota();
-    baixarGatinho();
     atual.falhaCarga = null;
     atual.codigoRodado = codigo;
     atual.carregando = true;
@@ -1519,10 +1504,11 @@
     const fimDoTurno = !temProxima;
     const proxMundo = B.mundos[mi + 1];
 
+    const reacao = sortearReacao(true);
     const m = document.createElement('div');
     m.className = 'modal';
     m.innerHTML =
-      '<div class="modal-caixa">' + festaHtml('VOCÊ ACERTOU!') + '<div class="modal-estrelas">' + estrelasHtml(n) + '</div>' +
+      '<div class="modal-caixa">' + festaHtml(reacao, 'VOCÊ ACERTOU!') + '<div class="modal-estrelas">' + estrelasHtml(n) + '</div>' +
       '<h2>' + (fimDoTurno ? 'Turno encerrado' : 'Porta limpa') + '</h2>' +
       '<p class="modal-sub">' + (motivos.length ? motivos.join(', ') + '. Dá pra buscar as 3 estrelas com <b>Reiniciar</b>.' : 'Resolvido em ' + d.tentativas + (d.tentativas === 1 ? ' tentativa.' : ' tentativas.')) + '</p>' +
       (depois !== antes ? '<p class="modal-patente">Nova patente: <b>' + depois + '</b></p>' : '') +
@@ -1531,7 +1517,7 @@
       '<div class="modal-botoes"><button class="btn btn-fantasma" id="m-ficar">Ficar aqui</button><button class="btn btn-fantasma" id="m-mapa">Mapa</button>' +
       (temProxima ? '<button class="btn btn-rodar" id="m-prox">Próxima fase →</button>' : proxMundo ? '<button class="btn btn-rodar" id="m-prox">Próximo turno →</button>' : '') + '</div></div>';
     document.body.appendChild(m);
-    comecarFesta();
+    ligarSom(m.querySelector('.festa'), reacao);
     const fechar = () => {
       pararFesta();
       m.remove();

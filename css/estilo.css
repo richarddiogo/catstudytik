@@ -476,6 +476,25 @@ details.caixa-cola:not([open]) { padding-top: 9px; padding-bottom: 9px; }
 .festa-palco.perdeu { border-color: var(--vermelho); box-shadow: 0 0 34px rgba(255, 100, 100, .25); }
 .festa-texto.perdeu { color: var(--vermelho); text-shadow: 0 0 14px rgba(255, 100, 100, .4); }
 
+/* Retratos e falas dos visitantes no fim da rodada. */
+[data-reacao="vader"] { --luz-reacao: #ff978f; --fundo-reacao: #583144; }
+[data-reacao="yoda"] { --luz-reacao: #badd93; --fundo-reacao: #36514b; }
+[data-reacao="yoda"] .festa-palco, [data-reacao="vader"] .festa-palco, .derrota[data-reacao="vader"] img {
+  border-color: var(--luz-reacao);
+  background: radial-gradient(ellipse at 50% 56%, var(--fundo-reacao), #171622 84%);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--luz-reacao) 16%, transparent);
+}
+[data-reacao="vader"] img, [data-reacao="yoda"] img { image-rendering: pixelated; }
+.reacao-fala span { color: var(--luz-reacao); font: 9px/1.5 var(--pixel); }
+.reacao-fala p { margin: 4px 0 0; color: var(--texto); font: 600 17px/1.35 system-ui, sans-serif; text-wrap: balance; }
+@media (max-width: 880px) {
+  .derrota[data-reacao="vader"] { gap: 10px; padding: 6px 10px; }
+  .derrota[data-reacao="vader"] img { width: clamp(60px, 24%, 100px); height: auto; }
+  .derrota[data-reacao="vader"] .derrota-lado { gap: 3px; }
+  .derrota .reacao-fala p { margin: 1px 0 0; font-size: 13px; }
+  .derrota[data-reacao="vader"] .derrota-detalhe { font-size: 11px; }
+}
+
 /* ---------- falha ao abrir a fase ---------- */
 .palco-aviso { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 12px 18px; text-align: center; background: rgba(12, 10, 21, .84); animation: derrota-entra .2s ease-out; }
 .aviso-titulo { font-family: var(--pixel); font-size: 11px; line-height: 1.5; color: var(--ambar); }

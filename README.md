@@ -54,13 +54,13 @@ No endereço normal do jogo, **Rodar** inicia a caminhada do primeiro visitante 
 
 Para experimentar bibliotecas e recursos de Python além dos exemplos, use o parâmetro opcional `?python=completo`. Só nesse modo **Rodar** em Lambda ou ECS carrega Pyodide do próprio site. O ECS então usa SQLite em memória. Ambos os modos usam os mesmos rascunhos e o mesmo progresso. Uma falha de carregamento permite repetir a rodada e preserva as tentativas.
 
-## Parabéns com o jacaré
+## Reações dos personagens
 
-Quando ela passa de uma fase, o modal de vitória abre com o jacaré dançando e a música da figurinha, debaixo de um "Você acertou!". O mesmo aparece ao fechar uma rodada de cartas sem nenhum "Errei". A figurinha é uma imagem animada (`assets/festa/jacare.webp`) e o som é um áudio à parte (`assets/festa/jacare.mp3`, já gravado mais baixo), que toca uma vez. O botão **Desligar o som** fica embaixo da figurinha e a escolha é lembrada no navegador; com o som ligado, aparece também "ouvir de novo" quando a música acaba.
+O jogo sorteia uma figurinha por resultado. Na vitória, Mestre Yoda aparece em 80% das vezes e diz “Você está no caminho certo, Padawan.” Nos outros 20%, o jacaré dança com sua música. Na derrota, Darth Vader tem 80% de chance de dizer “Você está sendo puxado pelo lado negro da Força!” e o gatinho mantém 20% de chance de aparecer com o miado e a explosão.
 
-## Quando não passa: o gatinho explodindo
+As falas têm legenda e áudio em português incluído no site. A preferência de som vale para todos os personagens. Um clique na figurinha de derrota fecha o aviso e o diagnóstico do exercício continua disponível. Nas cartas, o mesmo sorteio ocorre quando a rodada termina com uma reação. A figurinha clássica do gatinho continua silenciosa nas cartas.
 
-Se a rodada termina com algum visitante errado, ou o código nem roda, a figurinha do gatinho explodindo (`assets/festa/gatinho.webp`) aparece por cima da cena com "Ainda não" e quantos visitantes ficaram de fora. Não é um modal: some sozinha em 3 segundos, um clique fecha antes, e nada fica travado. O som é o da própria figurinha (`assets/festa/gatinho.mp3`): o grito do gato e a explosão, cortados pra começar junto com a imagem e gravados mais baixo; ele respeita a mesma escolha de som do jacaré, e o botão **Desligar o som** fica ao lado da figurinha. Nas cartas, o gatinho aparece (sem som) ao fechar uma rodada com mais "Errei" que "Sabia".
+Os desenhos editáveis ficam em `artes/festa/`. As animações WebP e os áudios MP3 do jogo ficam em `assets/festa/`.
 
 ## No celular
 
