@@ -14,4 +14,4 @@ No beco original, Félix vira um pequeno espírito de cabeça branca e sobe ao r
 
 O endereço principal roda as 17 fases usando uma simulação local dos comandos de Python da trilha. O modo opcional `?python=completo` usa Pyodide para experimentar outros recursos. Testados o percurso com os downloads de Python e WebAssembly bloqueados, a equivalência dos resultados das nove fases de Lambda/ECS com o Python completo e a chegada dos visitantes ao apertar Rodar.
 
-O sorteio de reação usa uma escolha por resultado nas fases e nas cartas. Darth Vader e Yoda entram nos 80% e o gatinho e o jacaré nos 20%. Os testes de navegador cobrem o limite de 0,8, a legenda, o áudio, o botão de som e as quatro figurinhas.
+O sorteio de reação usa uma escolha por resultado nas fases e nas cartas. Mestre Yoda aparece em 90% das vitórias e o jacaré em 10%. Darth Vader aparece em 80% das derrotas e o gatinho em 20%. Os testes de navegador cobrem os dois limites, a legenda, o áudio, o botão de som e as quatro figurinhas.

@@ -56,7 +56,7 @@ Para experimentar bibliotecas e recursos de Python além dos exemplos, use o par
 
 ## Reações dos personagens
 
-O jogo sorteia uma figurinha por resultado. Na vitória, Mestre Yoda aparece em 80% das vezes e diz “Você está no caminho certo, Padawan.” Nos outros 20%, o jacaré dança com sua música. Na derrota, Darth Vader tem 80% de chance de dizer “Você está sendo puxado pelo lado negro da Força!” e o gatinho mantém 20% de chance de aparecer com o miado e a explosão.
+O jogo sorteia uma figurinha por resultado. Na vitória, Mestre Yoda aparece em 90% das vezes e diz “Você está no caminho certo, Padawan.” Nos outros 10%, o jacaré dança com sua música. Na derrota, Darth Vader tem 80% de chance de dizer “Você está sendo puxado pelo lado negro da Força!” e o gatinho mantém 20% de chance de aparecer com o miado e a explosão.
 
 As falas têm legenda e áudio em português incluído no site. A preferência de som vale para todos os personagens. Um clique na figurinha de derrota fecha o aviso e o diagnóstico do exercício continua disponível. Nas cartas, o mesmo sorteio ocorre quando a rodada termina com uma reação. A figurinha clássica do gatinho continua silenciosa nas cartas.
 

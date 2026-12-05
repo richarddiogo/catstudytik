@@ -264,36 +264,40 @@ async function testarReacoes() {
       return { erro: 'def handler(event, context)', acerto: fase.solucao };
     });
     const frases = { vader: 'Você está sendo puxado pelo lado negro da Força!', yoda: 'Você está no caminho certo, Padawan.' };
-    for (const [sorte, derrota, vitoria] of [[0.799999, 'vader', 'yoda'], [0.8, 'gatinho', 'jacare']]) {
+    const casos = [
+      [0.799999, false, 'vader'],
+      [0.899999, true, 'yoda'],
+      [0.8, false, 'gatinho'],
+      [0.9, true, 'jacare'],
+    ];
+    for (const [sorte, ganhou, id] of casos) {
       await page.evaluate(valor => { Math.random = () => valor; }, sorte);
-      for (const [id, ganhou] of [[derrota, false], [vitoria, true]]) {
-        await abaCodigo(page, true);
-        await editar(page, ganhou ? codigos.acerto : codigos.erro);
-        await page.click('#rodar');
-        const aviso = page.locator((ganhou ? '.modal .festa' : '.derrota') + '[data-reacao="' + id + '"]');
-        await aviso.waitFor({ timeout: 60000 });
-        await page.waitForFunction(() => {
-          const img = document.querySelector('[data-reacao] img');
-          return img?.complete && img.naturalWidth > 0;
-        });
-        if (frases[id]) assert.ok((await aviso.innerText()).includes(frases[id]));
-        await page.waitForFunction(id => window.audioDaReacao?.src.includes('/' + id + '.mp3') && window.audioDaReacao.readyState >= 2, id);
-        await aviso.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished)));
-        await foto(page, 'reacao-' + id);
-        const som = aviso.locator(ganhou ? '#festa-som' : '.derrota-som');
-        await som.click();
-        assert.equal(await som.getAttribute('aria-pressed'), 'false');
-        assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
-        await som.click();
-        assert.equal(await som.getAttribute('aria-pressed'), 'true');
-        if (ganhou) await page.click('#m-ficar');
-        else await aviso.click();
-        await aviso.waitFor({ state: 'detached' });
-        assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
-      }
+      await abaCodigo(page, true);
+      await editar(page, ganhou ? codigos.acerto : codigos.erro);
+      await page.click('#rodar');
+      const aviso = page.locator((ganhou ? '.modal .festa' : '.derrota') + '[data-reacao="' + id + '"]');
+      await aviso.waitFor({ timeout: 60000 });
+      await page.waitForFunction(() => {
+        const img = document.querySelector('[data-reacao] img');
+        return img?.complete && img.naturalWidth > 0;
+      });
+      if (frases[id]) assert.ok((await aviso.innerText()).includes(frases[id]));
+      await page.waitForFunction(id => window.audioDaReacao?.src.includes('/' + id + '.mp3') && window.audioDaReacao.readyState >= 2, id);
+      await aviso.evaluate(el => Promise.all(el.getAnimations({subtree:true}).filter(a => a.effect.getTiming().iterations === 1).map(a => a.finished)));
+      await foto(page, 'reacao-' + id);
+      const som = aviso.locator(ganhou ? '#festa-som' : '.derrota-som');
+      await som.click();
+      assert.equal(await som.getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
+      await som.click();
+      assert.equal(await som.getAttribute('aria-pressed'), 'true');
+      if (ganhou) await page.click('#m-ficar');
+      else await aviso.click();
+      await aviso.waitFor({ state: 'detached' });
+      assert.equal(await page.evaluate(() => audioDaReacao.paused), true);
     }
     await page.click('#ir-cartas');
-    for (const [sorte, nota, id] of [[0.3,'sabia','yoda'], [0.3,'errei','vader'], [0.9,'sabia','jacare'], [0.9,'errei','gatinho']]) {
+    for (const [sorte, nota, id] of [[0.899999,'sabia','yoda'], [0.799999,'errei','vader'], [0.9,'sabia','jacare'], [0.8,'errei','gatinho']]) {
       await page.evaluate(valor => { Math.random = () => valor; }, sorte);
       await page.click('[data-b="ecs"]');
       if (await page.locator('#c-todas').count()) await page.click('#c-todas');
@@ -303,7 +307,7 @@ async function testarReacoes() {
       }
       assert.equal(await page.locator('.mesa-fim .festa').getAttribute('data-reacao'), id);
     }
-    console.log('Vader, Yoda, gatinho e jacaré conferidos nas fases e nas cartas, incluindo o corte de 80% e o áudio.');
+    console.log('Vader, Yoda, gatinho e jacaré conferidos nas fases e nas cartas, incluindo os limites de 90% na vitória e 80% na derrota e o áudio.');
   } finally {
     await page.close();
   }

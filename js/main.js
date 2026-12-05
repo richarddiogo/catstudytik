@@ -121,9 +121,9 @@
   };
 
   function sortearReacao(venceu) {
-    const classica = Math.random() >= 0.8;
-    if (venceu) return classica ? 'jacare' : 'yoda';
-    return classica ? 'gatinho' : 'vader';
+    const sorte = Math.random();
+    if (venceu) return sorte < 0.9 ? 'yoda' : 'jacare';
+    return sorte < 0.8 ? 'vader' : 'gatinho';
   }
 
   function imagemReacao(id) {
